@@ -66,6 +66,23 @@ class FixnowApplicationTests {
     }
 
     @Test
+    void dashboardCountsAvailableRegisteredTechnicians() throws Exception {
+        User customer = createUser("Customer", "count.customer@example.com", Role.CUSTOMER);
+        mockMvc.perform(get("/customer/dashboard").session(sessionFor(customer)))
+                .andExpect(model().attribute("nearbyTechniciansCount", 0L));
+
+        User realTechnician = createUser("Technician", "real.technician@example.com", Role.TECHNICIAN);
+        mockMvc.perform(get("/customer/dashboard").session(sessionFor(customer)))
+                .andExpect(model().attribute("nearbyTechniciansCount", 1L));
+
+        Technician profile = technicianRepo.findByUser_Id(realTechnician.getId()).orElseThrow();
+        profile.setAvailable(false);
+        technicianRepo.save(profile);
+        mockMvc.perform(get("/customer/dashboard").session(sessionFor(customer)))
+                .andExpect(model().attribute("nearbyTechniciansCount", 0L));
+    }
+
+    @Test
     void customerAssistantIsCustomerOnlyAndReportsMissingGeminiConfiguration() throws Exception {
         mockMvc.perform(post("/api/customer/assistant/chat")
                         .contentType(MediaType.APPLICATION_JSON)

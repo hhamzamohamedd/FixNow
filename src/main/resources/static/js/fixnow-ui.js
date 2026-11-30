@@ -610,9 +610,53 @@
         var panel = document.getElementById("assistant-panel");
         var launcher = document.getElementById("assistant-launcher");
         var closeButton = document.getElementById("assistant-close");
+        var resizeHandle = document.getElementById("assistant-resize");
 
         if (!form || !input || !messages || !panel || !launcher || !closeButton) {
             return;
+        }
+
+        input.addEventListener("keydown", function (event) {
+            if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+                event.preventDefault();
+                if (!event.repeat) form.requestSubmit();
+            }
+        });
+
+        function resizePanel(width, height) {
+            var maxWidth = window.innerWidth - (window.innerWidth <= 620 ? 24 : 32);
+            var maxHeight = window.innerHeight - (window.innerWidth <= 620 ? 108 : 112);
+            panel.style.width = Math.max(0, Math.min(maxWidth, Math.max(Math.min(280, maxWidth), width))) + "px";
+            panel.style.height = Math.max(0, Math.min(maxHeight, Math.max(Math.min(360, maxHeight), height))) + "px";
+        }
+
+        if (resizeHandle) {
+            resizeHandle.addEventListener("pointerdown", function (event) {
+                if (event.button !== 0) return;
+                event.preventDefault();
+                var startX = event.clientX, startY = event.clientY;
+                var width = panel.offsetWidth, height = panel.offsetHeight;
+                resizeHandle.setPointerCapture(event.pointerId);
+                function move(moveEvent) {
+                    resizePanel(width + startX - moveEvent.clientX, height + startY - moveEvent.clientY);
+                }
+                function stop() {
+                    resizeHandle.removeEventListener("pointermove", move);
+                    resizeHandle.removeEventListener("pointerup", stop);
+                    resizeHandle.removeEventListener("pointercancel", stop);
+                    resizeHandle.removeEventListener("lostpointercapture", stop);
+                }
+                resizeHandle.addEventListener("pointermove", move);
+                resizeHandle.addEventListener("pointerup", stop);
+                resizeHandle.addEventListener("pointercancel", stop);
+                resizeHandle.addEventListener("lostpointercapture", stop);
+            });
+            resizeHandle.addEventListener("keydown", function (event) {
+                var changes = { ArrowLeft: [20, 0], ArrowRight: [-20, 0], ArrowUp: [0, 20], ArrowDown: [0, -20] };
+                if (!changes[event.key]) return;
+                event.preventDefault();
+                resizePanel(panel.offsetWidth + changes[event.key][0], panel.offsetHeight + changes[event.key][1]);
+            });
         }
 
         function setOpen(isOpen, returnFocus) {

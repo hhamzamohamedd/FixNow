@@ -187,14 +187,13 @@ The `ServiceRequest` entity follows a managed state machine:
 - Gemini is called from the backend. The API key is never sent to the browser, and recent chat turns are kept in the signed-in session.
 - The assistant is not a substitute for a qualified technician and will not provide step-by-step guidance for dangerous repair work.
 
-To enable Gemini, create an API key in [Google AI Studio](https://aistudio.google.com/app/apikey) and set it in the server environment before starting the app:
+To enable Gemini, create an API key in [Google AI Studio](https://aistudio.google.com/app/apikey) and place it in `src/.env` (create a file, not a folder):
 
-```powershell
-$env:GEMINI_API_KEY = "your-key"
-.\mvnw.cmd spring-boot:run
+```properties
+GEMINI_API_KEY=your-key
 ```
 
-The default model is `gemini-3.8-flash`; override it with `GEMINI_MODEL` if needed. The assistant allows 10 messages per customer per minute. The dashboard and rest of the app still start without an API key, but assistant replies return a clear configuration error until one is set. Never commit the key or paste it into the frontend.
+Spring Boot loads this optional file automatically when the app starts from the project root. The `.env` file is ignored by Git; never commit the key or paste it into the frontend. Alternatively, set `GEMINI_API_KEY` as an environment variable. The default model is `gemini-3.8-flash`; override it by adding `GEMINI_MODEL=...` to `src/.env`. The assistant allows 10 messages per customer per minute. The dashboard and rest of the app still start without an API key, but assistant replies return a clear configuration error until one is set.
 
 ### 🔹 Persistent Accounts and Data
 - Normal and `dev` runs use the file-backed H2 database at `data/fixnow.mv.db`.

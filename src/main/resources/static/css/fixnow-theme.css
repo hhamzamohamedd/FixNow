@@ -1246,11 +1246,32 @@ tr:last-child td {
     gap: 14px;
     width: min(390px, calc(100vw - 32px));
     height: min(560px, calc(100vh - 112px));
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 112px);
     padding: 18px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     box-shadow: var(--shadow-md);
+}
+
+.assistant-resize {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius) 0 0 0;
+    background: linear-gradient(135deg, var(--brand) 0 3px, transparent 3px 6px, var(--brand) 6px 8px, transparent 8px);
+    cursor: nwse-resize;
+    touch-action: none;
+}
+
+.assistant-resize:focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
 }
 
 .assistant-widget {
@@ -1433,6 +1454,8 @@ tr:last-child td {
         bottom: 88px;
         width: calc(100vw - 24px);
         height: min(560px, calc(100vh - 108px));
+        max-width: calc(100vw - 24px);
+        max-height: calc(100vh - 108px);
     }
 
     .assistant-form-footer {

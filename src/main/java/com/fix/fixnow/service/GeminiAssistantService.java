@@ -41,7 +41,7 @@ public class GeminiAssistantService {
     public GeminiAssistantService(
             RestClient.Builder restClientBuilder,
             @Value("${fixnow.ai.gemini.api-key:}") String apiKey,
-            @Value("${fixnow.ai.gemini.model:gemini-3.8-flash}") String model
+            @Value("${fixnow.ai.gemini.model:gemini-3.1-flash-lite}") String model
     ) {
         this.restClient = restClientBuilder
                 .baseUrl("https://generativelanguage.googleapis.com")

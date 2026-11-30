@@ -59,7 +59,7 @@ public class CustomerController {
         model.addAttribute("pendingReviewsCount", reviewableRequestIds.size());
         model.addAttribute("reviewableRequestIds", reviewableRequestIds);
         model.addAttribute("firstReviewableRequestId", reviewableRequestIds.stream().findFirst().orElse(null));
-        model.addAttribute("nearbyTechniciansCount", technicianRepo.findByAvailable(true).size());
+        model.addAttribute("nearbyTechniciansCount", technicianRepo.countAvailableRealTechnicians());
 
         requests.stream().findFirst().ifPresent(request -> {
             model.addAttribute("activeRequestTitle", "Request #" + request.getId());

@@ -61,7 +61,7 @@ class GeminiAssistantServiceTest {
 
     @Test
     void limitsChatRequestsPerCustomer() {
-        GeminiAssistantService service = new GeminiAssistantService(RestClient.builder(), "test-key", "gemini-3.8-flash");
+        GeminiAssistantService service = new GeminiAssistantService(RestClient.builder(), "test-key", "gemini-3.1-flash-lite");
 
         for (int request = 0; request < 10; request++) {
             service.checkRateLimit(42L);
