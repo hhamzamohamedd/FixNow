@@ -17,7 +17,7 @@ public class RequestTimelineService {
                 step(ServiceRequest.PENDING, "Request submitted", "The customer request is saved and waiting for dispatch.", currentIndex, 0),
                 step(ServiceRequest.ASSIGNED, "Technician assigned", assignedDescription(request), currentIndex, 1),
                 step(ServiceRequest.ACCEPTED, "Technician accepted", "The technician confirmed the job and is working on it.", currentIndex, 2),
-                step(ServiceRequest.COMPLETED, "Job completed", "The service is done and ready for customer review.", currentIndex, 3)
+                step(ServiceRequest.COMPLETED, "Job completed", "The service is done. Payment is required before the customer can continue.", currentIndex, 3)
         );
     }
 
@@ -29,7 +29,7 @@ public class RequestTimelineService {
             case ServiceRequest.PENDING -> "Waiting for assignment";
             case ServiceRequest.ASSIGNED -> "Waiting for technician acceptance";
             case ServiceRequest.ACCEPTED -> "Technician is working";
-            case ServiceRequest.COMPLETED -> "Ready for review";
+            case ServiceRequest.COMPLETED -> "Payment required";
             default -> "Track request";
         };
     }
@@ -42,7 +42,7 @@ public class RequestTimelineService {
             case ServiceRequest.PENDING -> "FixNow will match this request with an available technician who has the right skill.";
             case ServiceRequest.ASSIGNED -> "The assigned technician needs to accept the job before work starts.";
             case ServiceRequest.ACCEPTED -> "The technician can mark this job complete after finishing the service.";
-            case ServiceRequest.COMPLETED -> "The customer can now add one review for this completed request.";
+            case ServiceRequest.COMPLETED -> "Complete payment to continue using FixNow and review the technician's work.";
             default -> "Follow the request status here.";
         };
     }

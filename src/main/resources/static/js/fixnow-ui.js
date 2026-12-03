@@ -700,6 +700,7 @@
             appendMessage(text, "user");
             input.value = "";
             var pendingMessage = appendMessage("…", "assistant");
+            pendingMessage.innerHTML = '<span class="assistant-loading-dots" role="status" aria-label="AI assistant is thinking"><span></span><span></span><span></span></span>';
             var submitButton = form.querySelector("button[type='submit']");
             submitButton.disabled = true;
             input.disabled = true;
@@ -716,7 +717,16 @@
                     pendingMessage.textContent = translate(errorMessage, root.getAttribute("data-language"));
                     pendingMessage.classList.add("assistant-message-error");
                 } else if (typeof result.reply === "string" && result.reply.trim()) {
-                    pendingMessage.textContent = result.reply;
+                    var draftMatch = result.reply.match(/\[REQUEST_DRAFT\](\{.*\})\s*$/s);
+                    var replyText = draftMatch ? result.reply.slice(0, draftMatch.index).trim() : result.reply;
+                    pendingMessage.textContent = replyText || "Please review the request details below.";
+                    if (draftMatch) {
+                        try {
+                            appendRequestDraft(JSON.parse(draftMatch[1]));
+                        } catch (error) {
+                            pendingMessage.textContent = result.reply;
+                        }
+                    }
                 } else {
                     pendingMessage.textContent = translate(
                         "The AI assistant is temporarily unavailable.",
@@ -737,6 +747,50 @@
                 messages.scrollTop = messages.scrollHeight;
             }
         });
+
+        function appendRequestDraft(draft) {
+            var card = document.createElement("div");
+            card.className = "assistant-request-draft";
+            card.innerHTML = "<strong>Request ready for confirmation</strong>" +
+                "<p><b>Category:</b> " + escapeHtml(draft.category) + "</p>" +
+                "<p><b>Description:</b> " + escapeHtml(draft.description) + "</p>" +
+                "<p><b>Location:</b> " + escapeHtml(draft.location) + "</p>" +
+                "<p><b>Urgency:</b> " + escapeHtml(draft.urgency) + "</p>" +
+                "<button class=\"btn\" type=\"button\">Confirm and create request</button>";
+            var button = card.querySelector("button");
+            button.addEventListener("click", async function () {
+                button.disabled = true;
+                button.textContent = "Creating...";
+                try {
+                    var response = await fetch("/api/customer/assistant/request", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            description: String(draft.description || ""),
+                            category: String(draft.category || ""),
+                            location: String(draft.location || ""),
+                            urgency: String(draft.urgency || "")
+                        })
+                    });
+                    var created = await response.json();
+                    if (!response.ok) throw new Error(created.message || created.error || "Could not create request.");
+                    card.innerHTML = "<strong>Request #" + escapeHtml(created.requestId) + " created.</strong>";
+                    appendMessage("Your request was created successfully. Status: " + created.status + ".", "assistant");
+                } catch (error) {
+                    button.disabled = false;
+                    button.textContent = "Confirm and create request";
+                    appendMessage(error.message || "Could not create request.", "assistant");
+                }
+            });
+            messages.appendChild(card);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        function escapeHtml(value) {
+            return String(value == null ? "" : value).replace(/[&<>\"']/g, function (character) {
+                return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#039;" }[character];
+            });
+        }
     }
 
     document.addEventListener("DOMContentLoaded", function () {

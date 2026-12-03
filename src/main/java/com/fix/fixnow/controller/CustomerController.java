@@ -31,14 +31,16 @@ public class CustomerController {
     private final TechnicianRepo technicianRepo;
     private final ReviewRepo reviewRepo;
     private final RequestTimelineService requestTimelineService;
+    private final com.fix.fixnow.service.PricingService pricingService;
 
-    public CustomerController(CustomerService customerService, ServiceRequestRepo serviceRequestRepo, UserRepo userRepo, TechnicianRepo technicianRepo, ReviewRepo reviewRepo, RequestTimelineService requestTimelineService) {
+    public CustomerController(CustomerService customerService, ServiceRequestRepo serviceRequestRepo, UserRepo userRepo, TechnicianRepo technicianRepo, ReviewRepo reviewRepo, RequestTimelineService requestTimelineService, com.fix.fixnow.service.PricingService pricingService) {
         this.customerService = customerService;
         this.serviceRequestRepo = serviceRequestRepo;
         this.userRepo = userRepo;
         this.technicianRepo = technicianRepo;
         this.reviewRepo = reviewRepo;
         this.requestTimelineService = requestTimelineService;
+        this.pricingService = pricingService;
     }
 
     @GetMapping("/customer/dashboard")
@@ -104,6 +106,13 @@ public class CustomerController {
         model.addAttribute("requestCategory", request.getCategory());
         model.addAttribute("requestUrgency", request.getUrgency());
         model.addAttribute("requestLocation", request.getLocation());
+        if (request.getPriceEgp() == null) {
+            request.setPriceEgp(pricingService.quote(request.getCategory(), request.getUrgency()));
+            request.setPaymentStatus("UNPAID");
+            serviceRequestRepo.save(request);
+        }
+        model.addAttribute("requestPriceEgp", request.getPriceEgp());
+        model.addAttribute("paymentStatus", request.getPaymentStatus());
         model.addAttribute("timelineSteps", requestTimelineService.buildTimeline(request));
         model.addAttribute("nextStepTitle", requestTimelineService.nextStepTitle(request));
         model.addAttribute("nextStepDescription", requestTimelineService.nextStepDescription(request));
@@ -260,6 +269,7 @@ public class CustomerController {
     private boolean isReviewable(ServiceRequest request) {
         return request != null &&
                 ServiceRequest.COMPLETED.equals(request.getStatus()) &&
+                "PAID".equals(request.getPaymentStatus()) &&
                 request.getTechnician() != null &&
                 request.getId() != null &&
                 !reviewRepo.existsByRequest_Id(request.getId());

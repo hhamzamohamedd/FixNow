@@ -88,6 +88,7 @@
                 <p class="muted" th:text="${req.description} ?: 'No description'">—</p>
                 <dl class="summary-list">
                     <div><dt>Status</dt><dd th:text="${req.status}">PENDING</dd></div>
+                    <div th:if="${req.status == 'COMPLETED'}"><dt>Payment</dt><dd th:text="${req.paymentStatus} ?: 'UNPAID'">UNPAID</dd></div>
                     <div><dt>Urgency</dt><dd th:text="${req.urgency} ?: '—'">—</dd></div>
                     <div><dt>Location</dt><dd th:text="${req.location} ?: '—'">—</dd></div>
                 </dl>

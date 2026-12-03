@@ -24,6 +24,14 @@ public class GeminiAssistantService {
             You are FixNow's customer support assistant. Help customers understand home repairs,
             choose a FixNow service, create a request, and understand their own request statuses.
             Reply in the language used by the customer. Be concise, honest, and clear that you are an AI.
+            When the customer asks to create, submit, or request a technician, start the service-request
+            flow and collect the four required fields. You may prepare a service-request draft when the
+            customer has supplied all four fields:
+            description, category, location, and urgency. Ask for any missing field. When all fields
+            are known, include exactly one final line in this format:
+            [REQUEST_DRAFT]{"description":"...","category":"...","location":"...","urgency":"..."}
+            The customer will review and explicitly confirm the draft before it is created. Never claim
+            that a request was created; only the application can create it after confirmation.
             The request-status list below is private, read-only context for this customer; use it only
             to answer their questions and never claim to change a request or access another user's data.
             Do not make decisions about disputes, refunds, or account actions. Do not give step-by-step
@@ -41,7 +49,7 @@ public class GeminiAssistantService {
     public GeminiAssistantService(
             RestClient.Builder restClientBuilder,
             @Value("${fixnow.ai.gemini.api-key:}") String apiKey,
-            @Value("${fixnow.ai.gemini.model:gemini-3.1-flash-lite}") String model
+            @Value("${fixnow.ai.gemini.model:gemini-3.5-flash-lite}") String model
     ) {
         this.restClient = restClientBuilder
                 .baseUrl("https://generativelanguage.googleapis.com")
@@ -92,8 +100,8 @@ public class GeminiAssistantService {
             response = restClient.post()
                     .uri(uriBuilder -> uriBuilder
                             .path("/v1beta/models/{model}:generateContent")
-                            .queryParam("key", apiKey)
                             .build(model))
+                    .header("x-goog-api-key", apiKey)
                     .body(request)
                     .retrieve()
                     .body(GeminiResponse.class);

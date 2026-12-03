@@ -275,3 +275,19 @@ src/main/resources/templates
 src/main/resources/static
 ├── css/fixnow-theme.css
 └── js/fixnow-ui.js 
+
+## Paymob and EGP pricing
+
+Service request quotes are stored in EGP using these base prices: Plumbing 500, Electricity 450, AC Repair 600, Locksmith 350, and Appliance Repair 550. Urgent requests add 25% and Emergency requests add 50%.
+
+To enable Paymob, create an integration and iframe in the Paymob dashboard, then add these values to `src/.env` (never commit this file):
+
+```properties
+PAYMOB_API_KEY=your_api_key
+PAYMOB_INTEGRATION_ID=your_card_integration_id
+PAYMOB_IFRAME_ID=your_iframe_id
+PAYMOB_HMAC_SECRET=your_hmac_secret
+PAYMOB_CALLBACK_URL=http://localhost:8080/payment/paymob/callback
+```
+
+Customers create a request, open its details page, and choose **Pay with Paymob**. For a deployed app, set `PAYMOB_CALLBACK_URL` to its public HTTPS callback URL and configure the same callback URL in Paymob. The callback only marks a request as paid after HMAC validation.

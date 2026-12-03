@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.math.BigDecimal;
+
 @Entity
 @Table(name = "service_requests")
 public class ServiceRequest {
@@ -40,6 +42,15 @@ public class ServiceRequest {
     @Size(max = 255)
     private String urgency;
 
+    @Column(precision = 10, scale = 2)
+    private BigDecimal priceEgp;
+
+    @Column(nullable = false)
+    @org.hibernate.annotations.ColumnDefault("'UNPAID'")
+    private String paymentStatus = "UNPAID";
+
+    private String paymobOrderId;
+
     @NotNull
     @ManyToOne
     @JoinColumn(name = "user_id")
@@ -68,6 +79,15 @@ public class ServiceRequest {
 
     public String getUrgency() { return urgency; }
     public void setUrgency(String urgency) { this.urgency = urgency; }
+
+    public BigDecimal getPriceEgp() { return priceEgp; }
+    public void setPriceEgp(BigDecimal priceEgp) { this.priceEgp = priceEgp; }
+
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
+
+    public String getPaymobOrderId() { return paymobOrderId; }
+    public void setPaymobOrderId(String paymobOrderId) { this.paymobOrderId = paymobOrderId; }
 
     public User getUser() { return user; }
     public void setUser(User user) { this.user = user; }

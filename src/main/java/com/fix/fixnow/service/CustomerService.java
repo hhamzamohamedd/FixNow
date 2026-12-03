@@ -17,22 +17,27 @@ public class CustomerService {
     private final ReviewRepo reviewRepo;
     private final TechnicianRepo technicianRepo;
     private final TechnicianMatchingService technicianMatchingService;
+    private final PricingService pricingService;
 
     public CustomerService(
             ServiceRequestRepo serviceRequestRepo,
             ReviewRepo reviewRepo,
             TechnicianRepo technicianRepo,
-            TechnicianMatchingService technicianMatchingService
+            TechnicianMatchingService technicianMatchingService,
+            PricingService pricingService
     ) {
         this.serviceRequestRepo = serviceRequestRepo;
         this.reviewRepo = reviewRepo;
         this.technicianRepo = technicianRepo;
         this.technicianMatchingService = technicianMatchingService;
+        this.pricingService = pricingService;
     }
 
     @Transactional
     public ServiceRequest createRequest(ServiceRequest request) {
         request.setStatus(ServiceRequest.PENDING);
+        request.setPriceEgp(pricingService.quote(request.getCategory(), request.getUrgency()));
+        request.setPaymentStatus("UNPAID");
         technicianMatchingService.findBestAvailableMatch(request.getCategory()).ifPresent(technician -> {
             request.setTechnician(technician);
             request.setStatus(ServiceRequest.ASSIGNED);

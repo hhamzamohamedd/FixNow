@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment required - FixNow</title>
+    <link rel="stylesheet" th:href="@{/css/fixnow-theme.css}" href="../static/css/fixnow-theme.css">
+</head>
+<body>
+<div th:replace="~{layout/topbar-core :: topbarCore('customer')}"></div>
+<main class="page-shell section-stack">
+    <p class="form-message form-message-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}">Payment could not be started.</p>
+    <section class="hero-panel dashboard-hero">
+        <div>
+            <p class="eyebrow">Payment required</p>
+            <h1>Your service is complete</h1>
+            <p class="lead">Please pay for request #<span th:text="${request.id}">1</span> to continue using FixNow.</p>
+        </div>
+        <span class="status-badge status-waiting">UNPAID</span>
+    </section>
+    <section class="grid grid-2">
+        <article class="summary-panel">
+            <p class="eyebrow">Order summary</p>
+            <h2 th:text="${request.category}">Service</h2>
+            <dl class="summary-list">
+                <div><dt>Request</dt><dd th:text="${'#' + request.id}">#1</dd></div>
+                <div><dt>Amount</dt><dd><strong th:text="${requestPriceEgp + ' EGP'}">500.00 EGP</strong></dd></div>
+            </dl>
+        </article>
+        <article class="summary-panel">
+            <p class="eyebrow">Secure checkout</p>
+            <h2>Complete your payment</h2>
+            <p class="muted">You will be taken to Paymob to complete the payment securely. Access to the rest of the website will remain locked until payment succeeds.</p>
+            <form th:action="@{/customer/request/{id}/payment(id=${request.id})}" method="post">
+                <button class="btn" type="submit">Pay <span th:text="${requestPriceEgp + ' EGP'}">500.00 EGP</span> with Paymob</button>
+            </form>
+        </article>
+    </section>
+</main>
+<div th:replace="~{layout/base-footer :: baseFooter}"></div>
+</body>
+</html>

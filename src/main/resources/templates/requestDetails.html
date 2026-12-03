@@ -14,6 +14,8 @@
 </div>
 
 <main class="page-shell section-stack">
+    <p class="form-message form-message-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}">Error</p>
+    <p class="form-message form-message-success" role="status" th:if="${successMessage}" th:text="${successMessage}">Success</p>
     <div th:replace="~{layout/nav-bridge :: navBridge('Track Request', 'Request information is neutral until controller data is available.', 'Request details')}">
         <section class="page-bridge">
             <h1>Track Request</h1>
@@ -74,6 +76,8 @@
                 <div><dt>Category</dt><dd th:text="${requestCategory} ?: 'Pending'">Pending</dd></div>
                 <div><dt>Urgency</dt><dd><span class="status-badge status-waiting" th:text="${requestUrgency} ?: 'Pending'">Pending</span></dd></div>
                 <div><dt>Location</dt><dd th:text="${requestLocation} ?: 'No location provided'">No location provided</dd></div>
+                <div><dt>Price</dt><dd><strong th:text="${requestPriceEgp} + ' EGP'">500.00 EGP</strong></dd></div>
+                <div><dt>Payment</dt><dd th:text="${paymentStatus} ?: 'UNPAID'">UNPAID</dd></div>
             </dl>
         </article>
 
@@ -84,6 +88,9 @@
                 Create a request first, then this page can display status and assignment data.
             </p>
             <div class="button-row">
+                <form th:if="${requestStatus == 'COMPLETED' and paymentStatus != 'PAID'}" th:action="@{/customer/request/{id}/payment(id=${requestId})}" method="post">
+                    <button class="btn" type="submit">Pay <span th:text="${requestPriceEgp} + ' EGP'">500.00 EGP</span> with Paymob</button>
+                </form>
                 <a class="btn" th:href="@{/customer/request/new}" href="/customer/request/new">Create request</a>
                 <a class="btn-secondary" th:href="@{/customer/dashboard}" href="/customer/dashboard">Back to dashboard</a>
             </div>

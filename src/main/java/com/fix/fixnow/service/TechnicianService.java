@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
+import java.math.BigDecimal;
 
 @Service
 public class TechnicianService {
@@ -126,5 +127,14 @@ public class TechnicianService {
         return serviceRequestRepo.findByTechnician_Id(technicianId).stream()
                 .anyMatch(request -> ServiceRequest.ASSIGNED.equals(request.getStatus()) ||
                         ServiceRequest.ACCEPTED.equals(request.getStatus()));
+    }
+
+    public BigDecimal getTotalEarnings(Long technicianId) {
+        return serviceRequestRepo.findByTechnician_Id(technicianId).stream()
+                .filter(request -> ServiceRequest.COMPLETED.equals(request.getStatus()))
+                .filter(request -> "PAID".equals(request.getPaymentStatus()))
+                .map(ServiceRequest::getPriceEgp)
+                .filter(java.util.Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

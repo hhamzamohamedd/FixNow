@@ -56,6 +56,7 @@ public class TechnicianController {
             model.addAttribute("assignedRequests", assignedRequests);
             model.addAttribute("assignedJobsCount", assignedRequests.stream().filter(request -> !ServiceRequest.COMPLETED.equals(request.getStatus())).count());
             model.addAttribute("completedJobsCount", assignedRequests.stream().filter(request -> ServiceRequest.COMPLETED.equals(request.getStatus())).count());
+            model.addAttribute("totalEarningsEgp", technicianService.getTotalEarnings(technicianId));
             model.addAttribute("availabilityStatus", technician.get().isAvailable() ? "Available" : "Busy");
             model.addAttribute("technicianAvailable", technician.get().isAvailable());
             model.addAttribute("hasActiveAssignedJobs", hasActiveAssignedJobs);
@@ -70,6 +71,7 @@ public class TechnicianController {
             model.addAttribute("assignedRequests", List.of());
             model.addAttribute("assignedJobsCount", 0);
             model.addAttribute("completedJobsCount", 0);
+            model.addAttribute("totalEarningsEgp", java.math.BigDecimal.ZERO);
             model.addAttribute("reviewCount", 0);
             model.addAttribute("availabilityStatus", "Profile not found");
             model.addAttribute("technicianAvailable", false);

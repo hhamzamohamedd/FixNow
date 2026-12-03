@@ -41,7 +41,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/", "/login", "/register", "/access-denied", "/error",
-                                "/css/**", "/js/**", "/h2-console/**"
+                                "/css/**", "/js/**", "/h2-console/**", "/payment/paymob/callback"
                         ).permitAll()
 
                         .requestMatchers(HttpMethod.POST, "/login", "/register", "/api/auth/register", "/api/auth/login").permitAll()
