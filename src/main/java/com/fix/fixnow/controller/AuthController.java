@@ -162,6 +162,7 @@ public class AuthController {
 
     private void storeUserInSession(HttpSession session, User user) {
         session.setAttribute(SessionAuthConstants.AUTH_USER_ID, user.getId());
+        session.setAttribute(SessionAuthConstants.AUTH_VERSION, user.getSessionVersion());
         session.setAttribute(SessionAuthConstants.AUTH_NAME, user.getName());
         session.setAttribute(SessionAuthConstants.AUTH_EMAIL, user.getEmail());
         session.setAttribute(SessionAuthConstants.AUTH_ROLE, user.getRole().name());

@@ -24,11 +24,8 @@
         <article class="form-panel">
             <p class="eyebrow">Step 1</p>
             <h2>Choose service category</h2>
-            <!-- TODO Controller: receive selected category, location, urgency, and description. -->
-            <form class="form-grid" th:action="@{/customer/request/new}" action="/customer/request/new" method="post">
-                <p class="form-message" th:text="${requestMessage} ?: 'Request status messages will appear here.'">
-                    Request status messages will appear here.
-                </p>
+            <form class="form-grid" th:action="@{/customer/request/new}" action="/customer/request/new" method="post" enctype="multipart/form-data">
+                <p class="form-message form-message-error" th:if="${errorMessage}" th:text="${errorMessage}" role="alert"></p>
 
                 <div class="category-grid" aria-label="Service category cards">
                     <label class="category-card">
@@ -83,10 +80,11 @@
                     <textarea id="description" name="description" placeholder="Explain what happened, when it started, and any safety concern." required></textarea>
                 </div>
 
-                <p class="muted">Estimated prices: Plumbing 500 EGP, Electricity 450 EGP, AC Repair 600 EGP, Locksmith 350 EGP, Appliance Repair 550 EGP. Urgent adds 25%; Emergency adds 50%.</p>
+                <div th:replace="~{layout/photos :: picker}"></div>
+                <p class="muted">Pay 50% to start matching and the remaining 50% after the technician completes the job. Estimated prices: Plumbing 500 EGP, Electricity 450 EGP, AC Repair 600 EGP, Locksmith 350 EGP, Appliance Repair 550 EGP. Urgent adds 25%; Emergency adds 50%.</p>
 
                 <div class="button-row">
-                    <button class="btn" type="submit">Submit request</button>
+                    <button class="btn" type="submit">Continue to 50% deposit</button>
                     <a class="btn-secondary" th:href="@{/customer/dashboard}" href="/customer/dashboard">Back to dashboard</a>
                 </div>
             </form>
@@ -113,5 +111,6 @@
     <footer class="site-footer"><p>FixNow Spring Boot MVC view layer.</p></footer>
 </div>
 <script th:src="@{/js/fixnow-ui.js}" src="../static/js/fixnow-ui.js"></script>
+<script th:src="@{/js/photo-picker.js}"></script>
 </body>
 </html>

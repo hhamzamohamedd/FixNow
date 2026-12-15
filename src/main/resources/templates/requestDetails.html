@@ -27,6 +27,7 @@
             <p class="eyebrow">Current request</p>
             <h1 th:text="${requestTitle} ?: 'Request not selected'">Request not selected</h1>
             <p class="lead" th:text="${requestDescription} ?: 'No description provided'">No description provided</p>
+            <div th:replace="~{layout/photos :: gallery(${request}, 'request')}"></div>
         </div>
         <span class="status-badge status-waiting" th:text="${requestStatus} ?: 'Pending'">Pending</span>
     </section>
@@ -77,7 +78,7 @@
                 <div><dt>Urgency</dt><dd><span class="status-badge status-waiting" th:text="${requestUrgency} ?: 'Pending'">Pending</span></dd></div>
                 <div><dt>Location</dt><dd th:text="${requestLocation} ?: 'No location provided'">No location provided</dd></div>
                 <div><dt>Price</dt><dd><strong th:text="${requestPriceEgp} + ' EGP'">500.00 EGP</strong></dd></div>
-                <div><dt>Payment</dt><dd th:text="${paymentStatus} ?: 'UNPAID'">UNPAID</dd></div>
+                <div><dt>Payment</dt><dd th:text="${request.paymentLabel}">UNPAID</dd></div>
             </dl>
         </article>
 
@@ -88,19 +89,24 @@
                 Create a request first, then this page can display status and assignment data.
             </p>
             <div class="button-row">
-                <form th:if="${requestStatus == 'COMPLETED' and paymentStatus != 'PAID'}" th:action="@{/customer/request/{id}/payment(id=${requestId})}" method="post">
-                    <button class="btn" type="submit">Pay <span th:text="${requestPriceEgp} + ' EGP'">500.00 EGP</span> with Paymob</button>
+                <a class="btn-secondary" th:if="${demoMode and request.demoReceipt != null and !request.payable}"
+                   th:href="@{/customer/request/{id}/payment(id=${requestId})}">View demo receipt</a>
+                <form th:if="${request.payable}" th:action="@{/customer/request/{id}/payment(id=${requestId})}" method="get">
+                    <button class="btn" type="submit">Pay <span th:text="${due} + ' EGP'">500.00 EGP</span></button>
                 </form>
                 <a class="btn" th:href="@{/customer/request/new}" href="/customer/request/new">Create request</a>
                 <a class="btn-secondary" th:href="@{/customer/dashboard}" href="/customer/dashboard">Back to dashboard</a>
             </div>
         </article>
     </section>
+    <div th:replace="~{layout/job-chat :: chat(${request}, true)}"></div>
 </main>
 
 <div th:replace="~{layout/base-footer :: baseFooter}">
     <footer class="site-footer"><p>FixNow Spring Boot MVC view layer.</p></footer>
 </div>
 <script th:src="@{/js/fixnow-ui.js}" src="../static/js/fixnow-ui.js"></script>
+<script th:src="@{/js/photo-picker.js}"></script>
+<script th:src="@{/js/job-chat.js}"></script>
 </body>
 </html>

@@ -33,17 +33,66 @@ public class CustomerService {
         this.pricingService = pricingService;
     }
 
+    @org.springframework.beans.factory.annotation.Value("${fixnow.commission-percent:25}")
+    private int commissionPercent;
+
     @Transactional
     public ServiceRequest createRequest(ServiceRequest request) {
-        request.setStatus(ServiceRequest.PENDING);
+        request.beginBooking(commissionPercent);
         request.setPriceEgp(pricingService.quote(request.getCategory(), request.getUrgency()));
         request.setPaymentStatus("UNPAID");
+        return serviceRequestRepo.save(request);
+    }
+
+    @Transactional
+    public boolean clearDeclinedCheckout(Long id, Long userId, String order, String cents) {
+        ServiceRequest job = serviceRequestRepo.findLockedById(id).orElse(null);
+        if (job == null || !job.isPayable() || !userId.equals(job.getUser().getId())
+                || !order.equals(job.getPaymobOrderId())
+                || !job.getDue().movePointRight(2).toPlainString().equals(cents)) return false;
+        job.clearCheckout();
+        job.getUser().cancelCardSave(order);
+        return true;
+    }
+
+    @Transactional
+    public boolean confirmPayment(String order, String amountCents) {
+        ServiceRequest request = serviceRequestRepo.findByPaymobOrderId(order).orElse(null);
+        if (request == null) return serviceRequestRepo.findByDepositOrderId(order).isPresent();
+        if ("PAID".equals(request.getPaymentStatus())) return true;
+        if (!request.isPayable() || !request.getDue().movePointRight(2).toPlainString().equals(amountCents))
+            return false;
+        request.recordPayment(java.time.LocalDate.now(java.time.ZoneId.of("Africa/Cairo")));
+        if (ServiceRequest.PENDING.equals(request.getStatus())) matchAfterPayment(request);
+        return true;
+    }
+
+    @Transactional
+    public void payInDemo(ServiceRequest request, com.fix.fixnow.model.DemoCard card, boolean save,
+                          int rating, String comment) {
+        request.recordDemoPayment(card);
+        if (save) request.getUser().setDemoCard(card);
+        if (ServiceRequest.COMPLETED.equals(request.getStatus())) {
+            if (rating > 0) {
+                Review review = new Review();
+                review.setRequest(request);
+                review.setUser(request.getUser());
+                review.setRating(rating);
+                review.setComment(comment.isBlank() ? "Rating only" : comment);
+                addReview(review);
+            }
+            request.settleDemoPayout(rating);
+        }
+        if (ServiceRequest.PENDING.equals(request.getStatus())) matchAfterPayment(request);
+    }
+
+    private void matchAfterPayment(ServiceRequest request) {
+        if (request.getUser().isSuspended()) return;
         technicianMatchingService.findBestAvailableMatch(request.getCategory()).ifPresent(technician -> {
             request.setTechnician(technician);
             request.setStatus(ServiceRequest.ASSIGNED);
             technician.setAvailable(false);
         });
-        return serviceRequestRepo.save(request);
     }
 
     public List<ServiceRequest> getMyRequests(Long customerId) {
@@ -56,7 +105,7 @@ public class CustomerService {
             throw new BadRequestException("Review must be linked to a request");
         }
 
-        ServiceRequest request = serviceRequestRepo.findById(review.getRequest().getId())
+        ServiceRequest request = serviceRequestRepo.findLockedById(review.getRequest().getId())
                 .orElseThrow(() -> new BadRequestException("Request not found"));
 
         if (request.getUser() == null || review.getUser() == null ||

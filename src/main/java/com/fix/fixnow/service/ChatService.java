@@ -30,12 +30,13 @@ public class ChatService {
     }
 
     @Transactional
-    public MessageResponseDTO sendMessage(Long senderId, Long receiverId, Long requestId, String content) {
+    public MessageResponseDTO sendMessage(Long senderId, Long receiverId, Long requestId, String content,
+                                          List<org.springframework.web.multipart.MultipartFile> photos) {
         if (senderId == null) {
             throw new AccessDeniedException("Authentication required");
         }
-        if (receiverId == null || requestId == null || content == null || content.trim().isEmpty()) {
-            throw new BadRequestException("Receiver, request, and content are required");
+        if (receiverId == null || requestId == null || content == null || content.length() > 500) {
+            throw new BadRequestException("Provide a recipient, request, and up to 500 characters.");
         }
         if (senderId.equals(receiverId)) {
             throw new BadRequestException("Sender and receiver must be different");
@@ -47,25 +48,35 @@ public class ChatService {
         User receiver = userRepo.findById(receiverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Receiver not found"));
 
-        ServiceRequest request = serviceRequestRepo.findById(requestId)
+        ServiceRequest request = serviceRequestRepo.findLockedById(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Request not found"));
 
         if (!isParticipant(request, senderId) || !isParticipant(request, receiverId)) {
             throw new AccessDeniedException("Chat is only available to request participants");
         }
+        if (!ServiceRequest.ACCEPTED.equals(request.getStatus())) {
+            throw new AccessDeniedException("Messages can only be sent while the job is accepted.");
+        }
+        if (request.isChatPaused()) throw new AccessDeniedException("Chat paused by an administrator.");
 
         Message message = new Message();
+        message.attachPhotos(PhotoUploads.read(photos));
+        if (content.isBlank() && message.getPhotoCount() == 0) {
+            throw new BadRequestException("Write a message or attach a photo.");
+        }
         message.setSender(sender);
         message.setReceiver(receiver);
         message.setRequest(request);
-        message.setContent(content.trim());
+        message.setContent(content.strip());
         message.setTimestamp(System.currentTimeMillis());
 
         return toDto(messageRepo.save(message));
     }
 
+    public record Conversation(boolean open, boolean paused, List<MessageResponseDTO> messages) {}
+
     @Transactional(readOnly = true)
-    public List<MessageResponseDTO> getMessages(Long requestId, Long userId) {
+    public Conversation getMessages(Long requestId, Long userId) {
         ServiceRequest request = serviceRequestRepo.findById(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Request not found"));
 
@@ -73,10 +84,15 @@ public class ChatService {
             throw new AccessDeniedException("Chat is only available to request participants");
         }
 
-        return messageRepo.findByRequest_IdOrderByTimestampAsc(requestId)
+        boolean open = ServiceRequest.ACCEPTED.equals(request.getStatus());
+        if (!open && !ServiceRequest.COMPLETED.equals(request.getStatus())) {
+            throw new AccessDeniedException("Chat opens when the technician accepts this request.");
+        }
+        boolean paused = open && request.isChatPaused();
+        return new Conversation(open && !paused, paused, messageRepo.findByRequest_IdOrderByTimestampAscIdAsc(requestId)
                 .stream()
                 .map(this::toDto)
-                .toList();
+                .toList());
     }
 
     private boolean isParticipant(ServiceRequest request, Long userId) {
@@ -104,7 +120,7 @@ public class ChatService {
                 message.getReceiver() != null ? message.getReceiver().getId() : null,
                 message.getReceiver() != null ? message.getReceiver().getName() : null,
                 message.getContent(),
-                message.getTimestamp()
+                message.getTimestamp(), message.getPhotoCount()
         );
     }
 }

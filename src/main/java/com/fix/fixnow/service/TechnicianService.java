@@ -28,18 +28,19 @@ public class TechnicianService {
     }
 
     public List<ServiceRequest> getAvailableRequests() {
-        return serviceRequestRepo.findByStatusAndTechnicianIsNull(ServiceRequest.PENDING);
+        return serviceRequestRepo.findByStatusAndTechnicianIsNull(ServiceRequest.PENDING).stream()
+                .filter(job -> !job.getUser().isSuspended()).toList();
     }
 
     public List<ServiceRequest> getAvailableRequestsForTechnician(Long technicianId) {
         Technician technician = technicianRepo.findById(technicianId)
                 .orElseThrow(() -> new RuntimeException("Technician profile not found"));
 
-        if (!technician.isAvailable()) {
+        if (!technician.isAvailable() || technician.getUser().isSuspended()) {
             return List.of();
         }
 
-        return serviceRequestRepo.findByStatusAndTechnicianIsNull(ServiceRequest.PENDING).stream()
+        return getAvailableRequests().stream()
                 .filter(request -> technicianMatchingService.matchesCategory(technician, request.getCategory()))
                 .toList();
     }
@@ -56,6 +57,8 @@ public class TechnicianService {
         Technician technician = technicianRepo.findById(technicianId)
                 .orElseThrow(() -> new RuntimeException("Technicians are currently busy"));
 
+        if (request.getUser().isSuspended() || technician.getUser().isSuspended())
+            throw new IllegalStateException("Account suspended");
         if (ServiceRequest.ASSIGNED.equals(request.getStatus())) {
             if (request.getTechnician() == null ||
                     !request.getTechnician().getId().equals(technicianId)) {
@@ -102,7 +105,11 @@ public class TechnicianService {
         }
 
         request.getTechnician().setAvailable(true);
-        request.setStatus(ServiceRequest.COMPLETED);
+        request.complete();
+        // Older demo bookings could be paid in full before the job started.
+        if (request.getDemoReceipt() != null && "PAID".equals(request.getPaymentStatus())) {
+            request.settleDemoPayout(0);
+        }
         return serviceRequestRepo.save(request);
     }
 
@@ -129,11 +136,21 @@ public class TechnicianService {
                         ServiceRequest.ACCEPTED.equals(request.getStatus()));
     }
 
+    @Transactional
+    public boolean acknowledgeWarning(Long requestId, Long technicianId) {
+        ServiceRequest job = serviceRequestRepo.findLockedById(requestId).orElse(null);
+        if (job == null || job.getWarning() == null || job.getTechnician() == null
+                || !job.getTechnician().getId().equals(technicianId)) return false;
+        job.getWarning().acknowledge();
+        return true;
+    }
+
     public BigDecimal getTotalEarnings(Long technicianId) {
         return serviceRequestRepo.findByTechnician_Id(technicianId).stream()
                 .filter(request -> ServiceRequest.COMPLETED.equals(request.getStatus()))
                 .filter(request -> "PAID".equals(request.getPaymentStatus()))
-                .map(ServiceRequest::getPriceEgp)
+                .filter(request -> request.getFinalTransfer() != null)
+                .map(ServiceRequest::getTechnicianNet)
                 .filter(java.util.Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }

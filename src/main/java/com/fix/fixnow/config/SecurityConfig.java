@@ -17,6 +17,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 public class SecurityConfig {
 
+    @org.springframework.beans.factory.annotation.Value("${fixnow.payment.mode:demo}")
+    private String paymentMode;
+
     private final SessionAuthenticationFilter sessionAuthenticationFilter;
 
     public SecurityConfig(SessionAuthenticationFilter sessionAuthenticationFilter) {
@@ -32,9 +35,14 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http
-                // CSRF is disabled for the local stable-demo flow because the app uses
-                // simple server-rendered forms and API smoke tests without CSRF tokens.
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf.requireCsrfProtectionMatcher(request ->
+                        "POST".equals(request.getMethod()) && (request.getRequestURI().startsWith(request.getContextPath() + "/admin/manage/")
+                                || request.getRequestURI().startsWith(request.getContextPath() + "/technician/warnings/")
+                                || (request.getContentType() != null && request.getContentType().toLowerCase(java.util.Locale.ROOT).startsWith("multipart/")
+                                    && request.getRequestURI().substring(request.getContextPath().length())
+                                        .matches("/(api/chat/send|customer/request/new)/?"))
+                                || ("demo".equals(paymentMode) && request.getRequestURI().substring(request.getContextPath().length())
+                                    .matches("/customer/(wallet|request/[0-9]+/payment)/?")))))
                 .headers(h -> h.frameOptions(f -> f.sameOrigin()))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
 

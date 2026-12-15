@@ -46,7 +46,7 @@ public class DispatchService {
         Technician technician = technicianRepo.findById(technicianId)
                 .orElseThrow(() -> new RuntimeException("Technicians are currently busy"));
 
-        if (!technician.isAvailable()) {
+        if (!technician.isAvailable() || technician.getUser().isSuspended() || request.getUser().isSuspended()) {
             throw new RuntimeException("Technician is not available");
         }
 
@@ -69,6 +69,7 @@ public class DispatchService {
     }
 
     public List<ServiceRequest> getPendingRequests() {
-        return serviceRequestRepo.findByStatusAndTechnicianIsNull(ServiceRequest.PENDING);
+        return serviceRequestRepo.findByStatusAndTechnicianIsNull(ServiceRequest.PENDING).stream()
+                .filter(job -> !job.getUser().isSuspended()).toList();
     }
 }

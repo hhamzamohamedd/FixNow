@@ -26,6 +26,7 @@
                 Service summary will appear here after a completed request is selected.
             </p>
 
+            <p class="muted" th:if="${alreadyReleased}">The payout was already released. This review updates the technician's rating only.</p>
             <form class="form-grid" th:if="${requestId != null}" th:action="@{/customer/review/new}" action="/customer/review/new" method="post">
                 <p class="form-message" th:if="${reviewMessage}" th:text="${reviewMessage}">
                     Review messages will appear here.

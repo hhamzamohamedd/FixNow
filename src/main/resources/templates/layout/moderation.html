@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="controls(account, job)" class="moderation-actions">
+    <button type="button" class="btn-secondary" onclick="this.nextElementSibling.showModal()"
+            th:text="${account == null ? (job.chatBlocked ? 'Unblock chat' : 'Block chat') : 'Moderate account'}"></button>
+    <dialog class="record-dialog">
+        <form method="post" class="section-stack" th:action="@{/admin/manage/moderation}">
+            <h2 th:text="${account == null ? ('Chat for request #' + job.id) : account.name}"></h2>
+            <input th:if="${job != null}" name="requestId" type="hidden" th:value="${job.id}">
+            <th:block th:if="${account != null}">
+                <input name="accountId" type="hidden" th:value="${account.id}">
+                <p th:text="|${account.role} · ${account.email}|"></p>
+                <label>Action
+                    <select name="action" required onchange="this.form.querySelector('[name=reason]').value=''">
+                        <option value="" selected disabled>Choose an action</option>
+                        <option value="WARN">Send a private warning</option>
+                        <option th:if="${account.suspended}" value="RESTORE">Restore account</option>
+                        <option th:unless="${account.suspended}" value="SUSPEND">Suspend account</option>
+                    </select>
+                </label>
+                <p>Warnings appear in the recipient’s account. Suspension signs them out and stops new matches. Existing jobs and payments stay on record.</p>
+            </th:block>
+            <th:block th:if="${account == null}">
+                <input type="hidden" name="action" th:value="${job.chatBlocked ? 'UNBLOCK_CHAT' : 'BLOCK_CHAT'}">
+                <p th:text="${job.chatBlocked ? 'Allow messages and photos again when both accounts are active.' : 'Stop both participants from sending messages or photos. Existing messages remain visible.'}"></p>
+            </th:block>
+            <label>Reason or private warning
+                <textarea name="reason" maxlength="500" required rows="4" placeholder="Describe the issue and any next steps."></textarea>
+            </label>
+            <div class="button-row">
+                <button class="btn-secondary" type="button" onclick="this.closest('dialog').close()">Cancel</button>
+                <button class="btn" type="submit">Confirm action</button>
+            </div>
+        </form>
+    </dialog>
+</div>
+<div th:fragment="live" id="live-threads" class="section-stack">
+    <p th:if="${#lists.isEmpty(jobs)}" class="muted">No active chats. Conversations appear when a technician accepts a job.</p>
+    <article class="live-thread" th:each="job : ${jobs}" th:attr="data-job=${job.id}">
+        <div class="button-row">
+            <h3 th:text="|#${job.id} · ${job.category}|"></h3>
+            <span class="status-badge" th:classappend="${job.chatPaused ? 'status-alert' : 'status-live'}"
+                  th:text="${job.chatBlocked ? 'Blocked' : (job.chatPaused ? 'Account suspended' : 'Active')}"></span>
+            <div th:replace="~{layout/moderation :: controls(null, ${job})}"></div>
+        </div>
+        <div class="grid grid-2">
+            <div th:each="participant : ${ {job.user, job.technician.user} }" class="button-row">
+                <span th:text="|${participant.role} · ${participant.name}${participant.suspended ? ' (suspended)' : ''}|"></span>
+                <div th:replace="~{layout/moderation :: controls(${participant}, ${job})}"></div>
+            </div>
+        </div>
+        <p class="muted" th:if="${threads[job.id] == null}">No messages yet.</p>
+        <div class="live-messages" th:if="${threads[job.id] != null}">
+            <div class="live-message" th:each="msg : ${threads[job.id]}">
+                <div>
+                    <strong th:text="${msg.sender.name}"></strong>
+                    <small th:if="${msg.sentAt != null}" th:text="${#temporals.format(msg.sentAt, 'dd MMM HH:mm')}"></small>
+                    <p class="warning-text" th:text="${msg.content}"></p>
+                    <div th:replace="~{layout/photos :: gallery(${msg}, 'message')}"></div>
+                </div>
+                <div th:replace="~{layout/admin-actions :: actions('message', ${msg})}"></div>
+            </div>
+        </div>
+    </article>
+</div>
+</body>
+</html>

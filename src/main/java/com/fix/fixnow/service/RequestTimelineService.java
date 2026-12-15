@@ -14,10 +14,10 @@ public class RequestTimelineService {
         int currentIndex = statusIndex(currentStatus);
 
         return List.of(
-                step(ServiceRequest.PENDING, "Request submitted", "The customer request is saved and waiting for dispatch.", currentIndex, 0),
+                step(ServiceRequest.PENDING, "Request submitted", "Matching starts after checkout.", currentIndex, 0),
                 step(ServiceRequest.ASSIGNED, "Technician assigned", assignedDescription(request), currentIndex, 1),
                 step(ServiceRequest.ACCEPTED, "Technician accepted", "The technician confirmed the job and is working on it.", currentIndex, 2),
-                step(ServiceRequest.COMPLETED, "Job completed", "The service is done. Payment is required before the customer can continue.", currentIndex, 3)
+                step(ServiceRequest.COMPLETED, "Job completed", "Once the job is complete and fully paid, the technician can receive their share.", currentIndex, 3)
         );
     }
 
@@ -26,10 +26,12 @@ public class RequestTimelineService {
             return "Create request";
         }
         return switch (request.getStatus()) {
+            case ServiceRequest.PAYMENT_DUE -> "Payment required";
+            case ServiceRequest.DEPOSIT_DUE -> "Deposit required";
             case ServiceRequest.PENDING -> "Waiting for assignment";
             case ServiceRequest.ASSIGNED -> "Waiting for technician acceptance";
             case ServiceRequest.ACCEPTED -> "Technician is working";
-            case ServiceRequest.COMPLETED -> "Payment required";
+            case ServiceRequest.COMPLETED -> "PAID".equals(request.getPaymentStatus()) ? "Paid" : "Payment required";
             default -> "Track request";
         };
     }
@@ -39,10 +41,12 @@ public class RequestTimelineService {
             return "Create a request first, then this page can display status and assignment data.";
         }
         return switch (request.getStatus()) {
+            case ServiceRequest.PAYMENT_DUE -> "Pay once to start matching. The technician receives their share after completion.";
+            case ServiceRequest.DEPOSIT_DUE -> "Pay 50% to start technician matching.";
             case ServiceRequest.PENDING -> "FixNow will match this request with an available technician who has the right skill.";
             case ServiceRequest.ASSIGNED -> "The assigned technician needs to accept the job before work starts.";
             case ServiceRequest.ACCEPTED -> "The technician can mark this job complete after finishing the service.";
-            case ServiceRequest.COMPLETED -> "Complete payment to continue using FixNow and review the technician's work.";
+            case ServiceRequest.COMPLETED -> "PAID".equals(request.getPaymentStatus()) ? "You can now leave a review." : "Complete payment to continue using FixNow and review the technician's work.";
             default -> "Follow the request status here.";
         };
     }

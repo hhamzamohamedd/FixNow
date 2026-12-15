@@ -86,6 +86,15 @@ public class TechnicianController {
         return "technicianDashboard";
     }
 
+    @PostMapping("/warnings/{id}/acknowledge")
+    public String acknowledgeWarning(@PathVariable Long id, HttpSession session, RedirectAttributes flash) {
+        Long technicianId = currentTechnicianId(session);
+        if (technicianId == null || !technicianService.acknowledgeWarning(id, technicianId))
+            return "redirect:/access-denied";
+        flash.addFlashAttribute("successMessage", "Warning acknowledged for job #" + id + ".");
+        return "redirect:/technician/dashboard";
+    }
+
     @PostMapping("/availability")
     public String updateAvailability(@RequestParam boolean available, HttpSession session, RedirectAttributes redirectAttributes) {
         Long technicianId = currentTechnicianId(session);

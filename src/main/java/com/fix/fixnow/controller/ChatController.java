@@ -22,19 +22,32 @@ public class ChatController {
         this.chatService = chatService;
     }
 
-    @PostMapping("/send")
+    @PostMapping(value = "/send", consumes = "application/json")
     public MessageResponseDTO send(@Valid @RequestBody MessageDTO dto, HttpSession session) {
         return chatService.sendMessage(
                 currentUserId(session),
                 dto.getReceiverId(),
                 dto.getRequestId(),
-                dto.getContent()
+                dto.getContent(), List.of()
         );
     }
 
+    @PostMapping(value = "/send", consumes = "multipart/form-data")
+    public MessageResponseDTO sendPhotos(@RequestParam Long receiverId, @RequestParam Long requestId,
+                                         @RequestParam(defaultValue = "") String content,
+                                         @RequestParam(required = false) List<org.springframework.web.multipart.MultipartFile> photos,
+                                         HttpSession session) {
+        return chatService.sendMessage(currentUserId(session), receiverId, requestId, content, photos);
+    }
+
     @GetMapping("/{requestId}")
-    public List<MessageResponseDTO> getChat(@PathVariable Long requestId, HttpSession session) {
-        return chatService.getMessages(requestId, currentUserId(session));
+    public org.springframework.http.ResponseEntity<List<MessageResponseDTO>> getChat(@PathVariable Long requestId, HttpSession session) {
+        var conversation = chatService.getMessages(requestId, currentUserId(session));
+        return org.springframework.http.ResponseEntity.ok()
+                .header("X-Chat-Open", Boolean.toString(conversation.open()))
+                .header("X-Chat-Paused", Boolean.toString(conversation.paused()))
+                .header("Cache-Control", "no-store")
+                .body(conversation.messages());
     }
 
     private Long currentUserId(HttpSession session) {

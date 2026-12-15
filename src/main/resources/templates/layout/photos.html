@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="picker" class="photo-picker">
+    <label>Attach photos (optional)
+        <input type="file" name="photos" accept="image/jpeg,image/png" multiple>
+    </label>
+    <small>Up to 4 JPEG or PNG photos · 5 MB each</small>
+    <div class="photo-strip"></div>
+    <p class="photo-error" role="alert"></p>
+</div>
+<div th:fragment="gallery(item, kind)" class="photo-strip" th:if="${item.photoCount > 0}">
+    <a th:each="i : ${#numbers.sequence(0, item.photoCount - 1)}"
+       th:with="src=@{/api/photos/{kind}/{id}/{index}(kind=${kind},id=${item.id},index=${i})}"
+       th:href="${src}" target="_blank" rel="noopener">
+        <img loading="lazy" th:src="${src}" th:alt="|Open ${kind} photo ${i + 1}|">
+    </a>
+</div>
+</body>
+</html>

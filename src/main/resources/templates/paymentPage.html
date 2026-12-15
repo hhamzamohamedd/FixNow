@@ -13,10 +13,10 @@
     <section class="hero-panel dashboard-hero">
         <div>
             <p class="eyebrow">Payment required</p>
-            <h1>Your service is complete</h1>
-            <p class="lead">Please pay for request #<span th:text="${request.id}">1</span> to continue using FixNow.</p>
+            <h1 th:text="${request.status == 'PAYMENT_DUE' ? 'Pay in full' : request.status == 'DEPOSIT_DUE' ? 'Pay your 50% deposit' : 'Pay your remaining balance'}">Your service is complete</h1>
+            <p class="lead">Please pay for request #<span th:text="${request.id}">1</span>.</p>
         </div>
-        <span class="status-badge status-waiting">UNPAID</span>
+        <span class="status-badge status-waiting">PAYMENT DUE</span>
     </section>
     <section class="grid grid-2">
         <article class="summary-panel">
@@ -24,15 +24,30 @@
             <h2 th:text="${request.category}">Service</h2>
             <dl class="summary-list">
                 <div><dt>Request</dt><dd th:text="${'#' + request.id}">#1</dd></div>
-                <div><dt>Amount</dt><dd><strong th:text="${requestPriceEgp + ' EGP'}">500.00 EGP</strong></dd></div>
+                <div><dt>Service total</dt><dd th:text="${request.priceEgp + ' EGP'}"></dd></div>
+                <div><dt>Due now</dt><dd><strong th:text="${requestPriceEgp + ' EGP'}">500.00 EGP</strong></dd></div>
             </dl>
         </article>
         <article class="summary-panel">
             <p class="eyebrow">Secure checkout</p>
             <h2>Complete your payment</h2>
-            <p class="muted">You will be taken to Paymob to complete the payment securely. Access to the rest of the website will remain locked until payment succeeds.</p>
+            <p class="muted" th:text="${request.status == 'PAYMENT_DUE' ? 'Pay once to start matching. FixNow holds your payment until the job is complete. No second payment is needed.' : request.status == 'DEPOSIT_DUE' ? 'Matching starts after your deposit. Pay the rest when the job is complete.' : 'Complete payment to unlock your dashboard and review the job.'}"></p>
+            <form th:if="${request.paymobOrderId != null}" method="post"
+                  th:action="@{/customer/request/{id}/payment(id=${request.id})}"
+                  onsubmit="this.querySelector('button').disabled=true; this.querySelector('button').textContent='Checking Paymob…'">
+                <input type="hidden" name="check" value="true">
+                <p th:text="|Paymob order #${request.paymobOrderId}|"></p>
+                <p>Already confirmed on Paymob? Check the existing order before trying again. This will never charge your card.</p>
+                <button class="btn-secondary" type="submit">Check payment status</button>
+            </form>
             <form th:action="@{/customer/request/{id}/payment(id=${request.id})}" method="post">
-                <button class="btn" type="submit">Pay <span th:text="${requestPriceEgp + ' EGP'}">500.00 EGP</span> with Paymob</button>
+                <div th:if="${cards and !resume}">
+                    <label th:if="${saved}"><input type="checkbox" name="useCard" value="true" checked> Offer my saved card at Paymob</label>
+                    <label><input type="checkbox" name="saveCard" value="true"> Save or replace my card for future payments</label>
+                    <p class="muted">Choose Save card at Paymob too. FixNow keeps only a payment token.</p>
+                </div>
+                <button th:if="${saved}" type="submit" name="forget" value="true" class="btn-secondary">Forget card for future checkouts</button>
+                <button class="btn" type="submit"><span th:text="${resume ? 'Resume checkout for' : 'Pay'}"></span> <span th:text="${requestPriceEgp + ' EGP'}">500.00 EGP</span> with Paymob</button>
             </form>
         </article>
     </section>

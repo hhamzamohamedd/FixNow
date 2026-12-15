@@ -25,6 +25,12 @@ import java.util.Optional;
 @Controller
 public class CustomerController {
 
+    @org.springframework.beans.factory.annotation.Value("${fixnow.payment.mode:demo}")
+    private String paymentMode;
+
+    @ModelAttribute("demoMode")
+    public boolean demoMode() { return "demo".equals(paymentMode); }
+
     private final CustomerService customerService;
     private final ServiceRequestRepo serviceRequestRepo;
     private final UserRepo userRepo;
@@ -50,6 +56,7 @@ public class CustomerController {
             return "redirect:/login";
         }
 
+        if (demoMode()) model.addAttribute("demoCard", userRepo.findById(userId).map(User::getDemoCard).orElse(null));
         List<ServiceRequest> requests = customerService.getMyRequests(userId);
         List<Long> reviewableRequestIds = requests.stream()
                 .filter(this::isReviewable)
@@ -112,6 +119,7 @@ public class CustomerController {
             serviceRequestRepo.save(request);
         }
         model.addAttribute("requestPriceEgp", request.getPriceEgp());
+        model.addAttribute("due", request.getDue());
         model.addAttribute("paymentStatus", request.getPaymentStatus());
         model.addAttribute("timelineSteps", requestTimelineService.buildTimeline(request));
         model.addAttribute("nextStepTitle", requestTimelineService.nextStepTitle(request));
@@ -158,6 +166,7 @@ public class CustomerController {
         }
 
         model.addAttribute("requestId", request.getId());
+        model.addAttribute("alreadyReleased", request.getFinalTransfer() != null);
         model.addAttribute("technicianId", request.getTechnician().getId());
         model.addAttribute("technicianName", request.getTechnician().getName());
         model.addAttribute("serviceCategory", request.getCategory());
@@ -167,7 +176,8 @@ public class CustomerController {
     }
 
     @PostMapping("/customer/request/new")
-    public String createRequest(@ModelAttribute ServiceRequestDTO dto, HttpSession session, RedirectAttributes redirectAttributes) {
+    public String createRequest(@ModelAttribute ServiceRequestDTO dto, HttpSession session, RedirectAttributes redirectAttributes,
+                                @RequestParam(required = false) List<org.springframework.web.multipart.MultipartFile> photos) {
         Long userId = currentUserId(session);
         if (userId == null) {
             return "redirect:/login";
@@ -191,13 +201,12 @@ public class CustomerController {
         request.setUser(optionalUser.get());
 
         try {
+            request.attachPhotos(com.fix.fixnow.service.PhotoUploads.read(photos));
             ServiceRequest savedRequest = customerService.createRequest(request);
-            if (savedRequest.getTechnician() != null) {
-                redirectAttributes.addFlashAttribute("successMessage", "Service request created and auto-matched with " + savedRequest.getTechnician().getName() + ".");
-            } else {
-                redirectAttributes.addFlashAttribute("successMessage", "Service request created successfully. We will assign a matching technician soon.");
-            }
-            return "redirect:/customer/dashboard?success=request_created";
+            return "redirect:/customer/request/" + savedRequest.getId() + "/payment";
+        } catch (com.fix.fixnow.exception.BadRequestException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            return "redirect:/customer/request/new";
         } catch (RuntimeException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", "Could not create request. Please try again.");
             return "redirect:/customer/request/new?error=request_failed";

@@ -12,6 +12,44 @@ import java.util.List;
 @Entity
 @Table(name = "users")
 public class User {
+    private Boolean suspended;
+    private Long sessionVersion;
+
+    public boolean isSuspended() { return Boolean.TRUE.equals(suspended); }
+    @JsonIgnore
+    public long getSessionVersion() { return sessionVersion == null ? 0 : sessionVersion; }
+
+    public void setSuspended(boolean value) {
+        if (role == Role.ADMIN) throw new IllegalStateException("Admin accounts are protected");
+        if (value && !isSuspended()) sessionVersion = getSessionVersion() + 1;
+        suspended = value;
+    }
+
+    @JsonIgnore
+    private String cardToken;
+
+    @Enumerated(EnumType.STRING)
+    private DemoCard demoCard;
+
+    @JsonIgnore
+    public DemoCard getDemoCard() { return demoCard; }
+    public void setDemoCard(DemoCard demoCard) { this.demoCard = demoCard; }
+    @JsonIgnore
+    private String saveCardOrder;
+
+    @JsonIgnore
+    public String getCardToken() { return cardToken; }
+    public void cancelCardSave(String order) {
+        if (order != null && order.equals(saveCardOrder)) saveCardOrder = null;
+    }
+    public void requestCardSave(String order) { saveCardOrder = order; }
+    public boolean saveCard(String order, String token) {
+        if (order == null || !order.equals(saveCardOrder)) return false;
+        cardToken = token;
+        saveCardOrder = null;
+        return true;
+    }
+    public void forgetCard() { cardToken = null; saveCardOrder = null; }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -13,21 +13,24 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.Map;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.ResponseBody;
+import com.fix.fixnow.service.CustomerService;
 
 @Controller
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "fixnow.payment.mode", havingValue = "paymob")
 public class PaymentController {
     private static final Logger log = LoggerFactory.getLogger(PaymentController.class);
     private final ServiceRequestRepo requests;
     private final PaymobService paymob;
 
-    public PaymentController(ServiceRequestRepo requests, PaymobService paymob) {
+    private final CustomerService customers;
+
+    public PaymentController(ServiceRequestRepo requests, PaymobService paymob, CustomerService customers) {
+        this.customers = customers;
         this.requests = requests;
         this.paymob = paymob;
-    }
-
-    @PostMapping("/customer/request/{id}/payment")
-    public String startPaymentPost(@PathVariable Long id, HttpSession session, RedirectAttributes attributes) {
-        return startPayment(id, session, attributes);
     }
 
     @GetMapping("/customer/request/{id}/payment")
@@ -41,65 +44,117 @@ public class PaymentController {
         if ("PAID".equals(request.getPaymentStatus())) {
             return "redirect:/customer/request/" + id;
         }
-        if (!ServiceRequest.COMPLETED.equals(request.getStatus())
-                || request.getPriceEgp() == null || request.getPriceEgp().signum() <= 0) {
-            attributes.addFlashAttribute("errorMessage", "Payment is available after the service is completed and priced.");
-            return "redirect:/customer/request/" + id;
-        }
+        if (!request.isPayable()) return "redirect:/customer/request/" + id;
         model.addAttribute("request", request);
-        model.addAttribute("requestPriceEgp", request.getPriceEgp());
+        model.addAttribute("requestPriceEgp", request.getDue());
+        model.addAttribute("cards", paymob.supportsCards());
+        model.addAttribute("saved", request.getUser().getCardToken() != null);
+        model.addAttribute("resume", request.activeCheckout() != null);
         return "paymentPage";
     }
 
-    private String startPayment(Long id, HttpSession session, RedirectAttributes attributes) {
+    @Transactional
+    @PostMapping(value = "/customer/request/{id}/payment", params = "!check")
+    public String startPayment(@PathVariable Long id, HttpSession session, RedirectAttributes attributes,
+                               @RequestParam(defaultValue = "false") boolean saveCard,
+                               @RequestParam(defaultValue = "false") boolean useCard,
+                               @RequestParam(defaultValue = "false") boolean forget) {
         Long userId = currentUserId(session);
-        ServiceRequest request = requests.findById(id).orElse(null);
-        if (userId == null) return "redirect:/login";
-        if (request == null || request.getUser() == null || !userId.equals(request.getUser().getId())) return "redirect:/access-denied";
-        if ("PAID".equals(request.getPaymentStatus())) return "redirect:/customer/request/" + id;
-        if (!ServiceRequest.COMPLETED.equals(request.getStatus()) || request.getPriceEgp() == null || request.getPriceEgp().signum() <= 0) {
-            attributes.addFlashAttribute("errorMessage", "Payment is available after the service is completed and priced.");
-            return "redirect:/customer/request/" + id;
+        ServiceRequest request = requests.findLockedById(id).orElse(null);
+        if (userId == null || request == null || !userId.equals(request.getUser().getId()))
+            return "redirect:/access-denied";
+        if (!request.isPayable()) return "redirect:/customer/request/" + id;
+        String page = "redirect:/customer/request/" + id + "/payment";
+        if (forget) {
+            request.getUser().forgetCard();
+            return page;
         }
+        if (request.activeCheckout() != null) return "redirect:" + request.activeCheckout();
         try {
-            String url = paymob.createPaymentUrl(request);
-            requests.save(request);
+            String url = paymob.createPaymentUrl(request, useCard);
+            request.rememberCheckout(url);
+            if (saveCard && paymob.supportsCards()) request.getUser().requestCardSave(request.getPaymobOrderId());
             return "redirect:" + url;
         } catch (RuntimeException ex) {
-            log.warn("Could not create Paymob checkout for request {}: {}", id, ex.getMessage());
-            attributes.addFlashAttribute("errorMessage", "Paymob checkout could not be started: " + safeMessage(ex));
-            return "redirect:/customer/request/" + id + "/payment";
+            String message = ex instanceof PaymobService.CheckoutException ? ex.getMessage()
+                    : "Could not start checkout. Ask support to check request #" + id + ".";
+            log.warn("Checkout failed for request {} ({}): {}", id,
+                    org.springframework.core.NestedExceptionUtils.getMostSpecificCause(ex).getClass().getSimpleName(), message);
+            attributes.addFlashAttribute("errorMessage", message);
+            return page;
         }
     }
 
-    private String safeMessage(RuntimeException ex) {
-        String message = ex.getMessage();
-        if (message == null || message.isBlank()) {
-            return "check the server log for details";
+    @PostMapping(value = "/customer/request/{id}/payment", params = "check")
+    public String checkPayment(@PathVariable Long id, HttpSession session, RedirectAttributes flash) {
+        Long userId = currentUserId(session);
+        if (userId == null) return "redirect:/login";
+        String order = requests.outstandingOrder(id, userId).orElse(null);
+        String page = "redirect:/customer/request/" + id + "/payment";
+        if (order == null) return page;
+
+        // Keep the database unlocked while Paymob responds. The callback can win this race.
+        PaymobService.Inquiry result;
+        try {
+            result = paymob.inquire(order);
+        } catch (RuntimeException ex) {
+            log.warn("Payment inquiry failed for request {} ({})", id, ex.getClass().getSimpleName());
+            flash.addFlashAttribute("errorMessage", "Paymob lookup unavailable. Check again later without resubmitting payment.");
+            return page;
         }
-        return message.length() > 180 ? message.substring(0, 180) : message;
+        if (result.declined()) {
+            boolean cleared = customers.clearDeclinedCheckout(id, userId, order, result.amountCents());
+            flash.addFlashAttribute("errorMessage", cleared
+                    ? result.message() + " Close the old Paymob tab. You can start a new checkout here."
+                    : "The order has changed. Check its current status before paying again.");
+            return page;
+        }
+        if (result.amountCents() != null && customers.confirmPayment(order, result.amountCents())) {
+            flash.addFlashAttribute("successMessage", "Payment confirmed by Paymob.");
+            return "redirect:/customer/request/" + id;
+        }
+        flash.addFlashAttribute("errorMessage", result.message() == null
+                ? "The payment amount did not match. Contact support before paying again." : result.message());
+        return page;
     }
 
+    @Transactional
     @GetMapping("/payment/paymob/callback")
-    public String callback(@RequestParam Map<String, String> params,
-                           RedirectAttributes attributes) {
-        ServiceRequest request = requests.findByPaymobOrderId(params.get("order")).orElse(null);
-        boolean accepted = request != null
-                && "true".equalsIgnoreCase(params.get("success"))
-                && paymob.isValidCallback(params);
+    public String callback(@RequestParam Map<String, String> params, RedirectAttributes flash) {
+        if (settle(params)) return "redirect:/customer/dashboard?success=payment_completed";
+        flash.addFlashAttribute("errorMessage", "Payment was not confirmed. Use Check payment status before trying again.");
+        return "redirect:/customer/dashboard?error=payment_not_accepted";
+    }
 
-        if (accepted) {
-            request.setPaymentStatus("PAID");
-            requests.save(request);
-            attributes.addFlashAttribute("successMessage", "Payment completed successfully.");
-            return "redirect:/customer/request/" + request.getId();
+    @Transactional
+    @PostMapping("/payment/paymob/callback")
+    @ResponseBody
+    public org.springframework.http.ResponseEntity<Void> webhook(@RequestBody JsonNode body, @RequestParam String hmac) {
+        JsonNode obj = body.path("obj");
+        if ("TOKEN".equals(body.path("type").asText())) {
+            if (!paymob.validToken(obj, hmac)) return org.springframework.http.ResponseEntity.badRequest().build();
+            String order = obj.path("order_id").asText();
+            requests.findByPaymobOrderId(order).or(() -> requests.findByDepositOrderId(order))
+                    .ifPresent(r -> r.getUser().saveCard(order, obj.path("token").asText()));
+        } else {
+            Map<String, String> params = new java.util.HashMap<>();
+            obj.fields().forEachRemaining(e -> params.put(e.getKey(), e.getValue().asText("")));
+            params.put("order", obj.path("order").path("id").asText());
+            for (String key : java.util.List.of("pan", "sub_type", "type"))
+                params.put("source_data." + key, obj.path("source_data").path(key).asText(""));
+            params.put("hmac", hmac);
+            if (!settle(params)) return org.springframework.http.ResponseEntity.badRequest().build();
         }
+        return org.springframework.http.ResponseEntity.ok().build();
+    }
 
-        attributes.addFlashAttribute("errorMessage", "Payment was not accepted. Please try again.");
-        if (request != null) {
-            return "redirect:/customer/request/" + request.getId();
-        }
-        return "redirect:/customer/dashboard";
+    private boolean settle(Map<String, String> params) {
+        String order = params.get("order");
+        if (order == null || order.isBlank() || !"true".equals(params.get("success"))
+                || !"EGP".equals(params.get("currency")) || !"false".equals(params.get("pending"))
+                || !"false".equals(params.get("is_refunded")) || !"false".equals(params.get("is_voided"))
+                || !paymob.isValidCallback(params)) return false;
+        return customers.confirmPayment(order, params.get("amount_cents"));
     }
 
     private Long currentUserId(HttpSession session) {

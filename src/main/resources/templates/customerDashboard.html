@@ -70,6 +70,11 @@
         </article>
     </section>
 
+    <section th:if="${demoMode}" class="summary-panel">
+        <p class="eyebrow">My wallet · Demo only</p>
+        <h2 th:text="${demoCard != null ? demoCard.label : 'No saved card'}"></h2>
+        <a class="btn-secondary" th:href="@{/customer/wallet}" th:text="${demoCard != null ? 'Manage card' : 'Add demo card'}"></a>
+    </section>
     <section class="activity-panel" aria-label="Your requests">
         <p class="eyebrow">Service requests</p>
         <h2 th:text="${activeRequestTitle} ?: 'Your requests'">Your requests</h2>
@@ -81,24 +86,31 @@
             <a class="btn" th:href="@{/customer/request/new}" href="/customer/request/new">Create request</a>
         </div>
 
-        <div class="service-category-list" th:if="${requests != null and !#lists.isEmpty(requests)}">
+        <div class="grid grid-2" th:if="${requests != null and !#lists.isEmpty(requests)}">
             <section class="service-card" th:each="req : ${requests}">
                 <span class="service-icon" th:text="${'#' + req.id}">#1</span>
                 <h3 th:text="${req.category} ?: 'Service'">Service</h3>
                 <p class="muted" th:text="${req.description} ?: 'No description'">—</p>
+                <div th:replace="~{layout/photos :: gallery(${req}, 'request')}"></div>
                 <dl class="summary-list">
                     <div><dt>Status</dt><dd th:text="${req.status}">PENDING</dd></div>
-                    <div th:if="${req.status == 'COMPLETED'}"><dt>Payment</dt><dd th:text="${req.paymentStatus} ?: 'UNPAID'">UNPAID</dd></div>
+                    <div><dt>Payment</dt><dd th:text="${req.paymentLabel}">UNPAID</dd></div>
                     <div><dt>Urgency</dt><dd th:text="${req.urgency} ?: '—'">—</dd></div>
                     <div><dt>Location</dt><dd th:text="${req.location} ?: '—'">—</dd></div>
                 </dl>
                 <div class="button-row">
-                    <a class="btn-secondary" th:href="@{/customer/request/{id}(id=${req.id})}" href="#">View details</a>
+                    <form th:if="${!demoMode and req.payable and req.paymobOrderId != null}" method="post"
+                          th:action="@{/customer/request/{id}/payment(id=${req.id})}">
+                        <input type="hidden" name="check" value="true">
+                        <button class="btn" type="submit">Check payment status</button>
+                    </form>
+                    <a class="btn-secondary" th:href="@{/customer/request/{id}(id=${req.id})}" href="#" th:text="${req.payable ? 'View and pay' : 'View details'}">View details</a>
                     <a class="btn"
                        th:if="${reviewableRequestIds != null and reviewableRequestIds.contains(req.id)}"
                        th:href="@{/customer/review/new(requestId=${req.id})}"
                        href="/customer/review/new">Add review</a>
                 </div>
+                <div th:replace="~{layout/job-chat :: chat(${req}, true)}"></div>
             </section>
         </div>
     </section>
@@ -141,5 +153,7 @@
     </button>
 </aside>
 <script th:src="@{/js/fixnow-ui.js}" src="../static/js/fixnow-ui.js"></script>
+<script th:src="@{/js/photo-picker.js}"></script>
+<script th:src="@{/js/job-chat.js}"></script>
 </body>
 </html>

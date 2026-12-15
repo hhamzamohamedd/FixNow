@@ -2,6 +2,8 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <header class="site-topbar" th:fragment="topbarCore(activePage)">
+    <script defer th:if="${currentUserRole == 'CUSTOMER' or currentUserRole == 'TECHNICIAN'}"
+            th:src="@{/js/account-notices.js}" th:attr="data-url=@{/api/moderation/notices},data-login=@{/login}"></script>
     <a class="brand-lockup" th:href="@{/}" href="#">
         <span class="brand-symbol" aria-hidden="true">FN</span>
         <span>
