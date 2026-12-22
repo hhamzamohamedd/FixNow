@@ -113,3 +113,30 @@
     .job-details dd { font-size: .92rem; }
     .job-money { padding: 12px; }
 }
+
+#offers {
+    position: fixed;
+    inset-inline-end: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: min(360px, calc(100vw - 32px));
+    max-height: 65vh;
+    overflow: auto;
+    z-index: 110;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-md);
+}
+.offer {
+    background: var(--surface);
+    border: 2px solid var(--brand);
+    border-radius: var(--radius);
+    padding: 18px;
+    overflow-wrap: anywhere;
+}
+.offer + .offer { margin-top: 8px; }
+.offer-top { display: flex; justify-content: space-between; color: var(--brand-strong); }
+.offer [role=timer] { font-weight: 800; font-variant-numeric: tabular-nums; }
+.offer progress { width: 100%; height: 8px; accent-color: var(--brand); }
+.offer h3 { margin: 10px 0 0; text-transform: capitalize; }
+.offer p { margin: 6px 0 14px; color: var(--ink-soft); }
+.offer .button-row { margin: 0; }
+#open-requests .job-ticket[hidden] { display: none; }

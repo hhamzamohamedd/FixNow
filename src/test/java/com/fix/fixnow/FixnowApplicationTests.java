@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "fixnow.payment.mode=paymob")
+@SpringBootTest
 @AutoConfigureMockMvc
 class FixnowApplicationTests {
 
@@ -93,12 +93,31 @@ class FixnowApplicationTests {
     }
 
     @Test
-    void dashboardCountsAvailableRegisteredTechnicians() throws Exception {
+    void dashboardCountsOnlyOnlineAvailableTechnicians() throws Exception {
         User customer = createUser("Customer", "count.customer@example.com", Role.CUSTOMER);
         mockMvc.perform(get("/customer/dashboard").session(sessionFor(customer)))
                 .andExpect(model().attribute("nearbyTechniciansCount", 0L));
 
         User realTechnician = createUser("Technician", "real.technician@example.com", Role.TECHNICIAN);
+        mockMvc.perform(get("/customer/dashboard").session(sessionFor(customer)))
+                .andExpect(model().attribute("nearbyTechniciansCount", 0L));
+
+        MockHttpSession first = new MockHttpSession();
+        MockHttpSession second = new MockHttpSession();
+        String header = "X-Presence-Revision";
+        long initial = Long.parseLong(mockMvc.perform(get("/api/customer/available-technicians")
+                .session(sessionFor(customer))).andReturn().getResponse().getHeader(header));
+        for (MockHttpSession browser : java.util.List.of(first, second)) {
+            mockMvc.perform(post("/login").session(browser).param("_csrf", csrfFor(browser, "/login"))
+                            .param("email", realTechnician.getEmail()).param("password", "plain123"))
+                    .andExpect(redirectedUrl("/technician/dashboard"));
+        }
+        mockMvc.perform(get("/api/customer/available-technicians").session(sessionFor(customer)))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().longValue(header, initial + 1))
+                .andExpect(content().string("1"));
+        first.invalidate();
+        mockMvc.perform(get("/api/customer/available-technicians").session(sessionFor(customer)))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().longValue(header, initial + 1));
         mockMvc.perform(get("/customer/dashboard").session(sessionFor(customer)))
                 .andExpect(model().attribute("nearbyTechniciansCount", 1L));
 
@@ -107,6 +126,12 @@ class FixnowApplicationTests {
         technicianRepo.save(profile);
         mockMvc.perform(get("/customer/dashboard").session(sessionFor(customer)))
                 .andExpect(model().attribute("nearbyTechniciansCount", 0L));
+        profile.setAvailable(true);
+        technicianRepo.save(profile);
+        second.invalidate();
+        mockMvc.perform(get("/api/customer/available-technicians").session(sessionFor(customer)))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().longValue(header, initial + 2))
+                .andExpect(content().string("0"));
     }
 
     @Test
@@ -269,7 +294,7 @@ class FixnowApplicationTests {
     }
 
     @Test
-    void customerRequestAutoMatchesAvailableTechnicianBySkill() throws Exception {
+    void depositOpensSharedQueueAndFinalPaymentFollowsCompletion() throws Exception {
         User customer = createUser("Auto Match Customer", "auto.match.customer@example.com", Role.CUSTOMER);
         User plumberUser = createUser("Auto Match Plumber", "auto.match.plumber@example.com", Role.TECHNICIAN);
         Technician plumber = technicianRepo.findByUser_Id(plumberUser.getId()).orElseThrow();
@@ -287,16 +312,32 @@ class FixnowApplicationTests {
 
         ServiceRequest request = serviceRequestRepo.findByUser_Id(customer.getId()).get(0);
         assertNull(request.getTechnician());
-        request.setPaymobOrderId("100");
-        serviceRequestRepo.save(request);
+        String path = "/customer/request/" + request.getId() + "/payment";
+        var orders = new java.util.ArrayDeque<>(java.util.List.of("100", "101"));
+        org.mockito.Mockito.when(paymob.createPaymentUrl(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(false), org.mockito.ArgumentMatchers.eq("localhost")))
+                .thenAnswer(call -> {
+                    ServiceRequest booking = call.getArgument(0);
+                    assertEquals("312.50", booking.getDue().toPlainString());
+                    String order = orders.remove();
+                    booking.setPaymobOrderId(order);
+                    return "https://example.com/" + order;
+                });
+        mockMvc.perform(post(path).session(sessionFor(customer))).andExpect(redirectedUrl("/access-denied"));
+        for (int i = 0; i < 2; i++)
+            mockMvc.perform(paymentPost(path, customer)).andExpect(redirectedUrl("https://example.com/100"));
         org.mockito.Mockito.when(paymob.isValidCallback(org.mockito.ArgumentMatchers.anyMap())).thenReturn(true);
         callback("100", "1");
         assertEquals(ServiceRequest.DEPOSIT_DUE, serviceRequestRepo.findById(request.getId()).orElseThrow().getStatus());
         callback("100", "31250");
         request = serviceRequestRepo.findById(request.getId()).orElseThrow();
-        assertEquals(ServiceRequest.ASSIGNED, request.getStatus());
-        assertEquals(plumber.getId(), request.getTechnician().getId());
-        assertFalse(technicianRepo.findById(plumber.getId()).orElseThrow().isAvailable());
+        assertTrue(request.getOfferDeadline() > System.currentTimeMillis());
+        mockMvc.perform(get("/technician/queue").session(sessionFor(plumberUser)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-deadline=\"" + request.getOfferDeadline() + "\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("id=\"my-jobs\""))));
+        assertEquals(ServiceRequest.PENDING, request.getStatus());
+        assertNull(request.getTechnician());
+        assertTrue(technicianRepo.findById(plumber.getId()).orElseThrow().isAvailable());
         assertFalse(request.isPayable());
         assertTrue(request.isPaymentHeld());
         assertEquals(0, request.getTransferDue().signum());
@@ -317,9 +358,25 @@ class FixnowApplicationTests {
         request = serviceRequestRepo.findById(request.getId()).orElseThrow();
         assertTrue(request.isPayable());
         assertEquals(0, request.getTransferDue().signum());
-        request.setPaymobOrderId("101");
-        serviceRequestRepo.save(request);
+        mockMvc.perform(paymentPost(path, customer)).andExpect(redirectedUrl("https://example.com/101"));
+        callback("100", "31250");
+        assertTrue(serviceRequestRepo.findById(request.getId()).orElseThrow().isPayable());
+        String ratingUrl = "/customer/review/new?requestId=" + request.getId();
+        mockMvc.perform(get("/payment/paymob/callback").session(sessionFor(customer))
+                        .param("order", "101").param("amount_cents", "31250").param("success", "true")
+                        .param("currency", "EGP").param("pending", "false").param("is_auth", "false")
+                        .param("error_occured", "false").param("is_voided", "false").param("is_refunded", "false"))
+                .andExpect(redirectedUrl(ratingUrl));
         callback("101", "31250");
+        mockMvc.perform(paymentPost(path, customer).param("check", "true")).andExpect(redirectedUrl(ratingUrl));
+        mockMvc.perform(get(ratingUrl).session(sessionFor(customer)))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("Comment (optional)")));
+        mockMvc.perform(post("/customer/review/new").session(sessionFor(customer))
+                        .param("requestId", request.getId().toString()).param("rating", "5"))
+                .andExpect(redirectedUrl("/customer/dashboard?success=review_submitted"));
+        assertEquals("", reviewRepo.findByRequest_Id(request.getId()).get(0).getComment());
+        mockMvc.perform(paymentPost(path, customer).param("check", "true"))
+                .andExpect(redirectedUrl("/customer/dashboard"));
         mockMvc.perform(get("/customer/dashboard").session(sessionFor(customer))).andExpect(status().isOk());
         request = serviceRequestRepo.findById(request.getId()).orElseThrow();
         assertFalse(request.isPaymentHeld());
@@ -348,13 +405,13 @@ class FixnowApplicationTests {
         job.setPriceEgp(new java.math.BigDecimal("500.00"));
         serviceRequestRepo.save(job);
         org.mockito.Mockito.when(paymob.supportsCards()).thenReturn(true);
-        org.mockito.Mockito.when(paymob.createPaymentUrl(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(false)))
+        org.mockito.Mockito.when(paymob.createPaymentUrl(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(false), org.mockito.ArgumentMatchers.eq("localhost")))
                 .thenAnswer(call -> {
                     ServiceRequest booking = call.getArgument(0);
                     booking.setPaymobOrderId("555");
                     return "https://example.com/checkout";
                 });
-        mockMvc.perform(post("/customer/request/{id}/payment", job.getId()).session(sessionFor(customer))
+        mockMvc.perform(paymentPost("/customer/request/" + job.getId() + "/payment", customer)
                         .param("saveCard", "true")).andExpect(redirectedUrl("https://example.com/checkout"));
         String body = """
                 {"type":"TOKEN","obj":{"order_id":"555","token":"test-token"}}
@@ -368,11 +425,35 @@ class FixnowApplicationTests {
         assertEquals("test-token", userRepo.findById(customer.getId()).orElseThrow().getCardToken());
     }
 
+    @Test
+    void expiredCheckoutDoesNotCreateAnotherOrder() throws Exception {
+        User customer = createUser("Buyer", "expired@example.com", Role.CUSTOMER);
+        ServiceRequest job = createRequest(customer, null, ServiceRequest.DEPOSIT_DUE);
+        job.setPriceEgp(new java.math.BigDecimal("500.00"));
+        job.setPaymobOrderId("654");
+        job.rememberCheckout("https://example.com/654");
+        org.springframework.test.util.ReflectionTestUtils.setField(job, "checkoutExpiry", java.time.Instant.EPOCH);
+        serviceRequestRepo.save(job);
+        String path = "/customer/request/" + job.getId() + "/payment";
+        mockMvc.perform(get(path).session(sessionFor(customer))).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Checkout expired")));
+        mockMvc.perform(paymentPost(path, customer)).andExpect(redirectedUrl(path));
+        org.mockito.Mockito.verify(paymob, org.mockito.Mockito.never()).createPaymentUrl(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyString());
+    }
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder paymentPost(String path, User user) throws Exception {
+        var session = sessionFor(user);
+        var page = mockMvc.perform(get("/customer/dashboard").session(session)).andReturn();
+        var csrf = (org.springframework.security.web.csrf.CsrfToken) page.getRequest().getAttribute("_csrf");
+        return post(path).session(session).param("_csrf", csrf.getToken());
+    }
+
     private void callback(String order, String cents) throws Exception {
         mockMvc.perform(get("/payment/paymob/callback").param("order", order).param("amount_cents", cents)
                 .param("success", "true").param("currency", "EGP").param("pending", "false")
-                .param("is_voided", "false").param("is_refunded", "false"))
-                .andExpect(status().is3xxRedirection());
+                .param("is_auth", "false").param("error_occured", "false").param("is_voided", "false").param("is_refunded", "false"))
+                .andExpect(redirectedUrl("/customer/dashboard"));
     }
 
     @Test
@@ -389,6 +470,11 @@ class FixnowApplicationTests {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/technician/dashboard?success=request_accepted"));
 
+        mockMvc.perform(get("/api/customer/accepted-requests").session(sessionFor(customer)))
+                .andExpect(status().isOk()).andExpect(content().json("[" + firstRequest.getId() + "]"));
+        User other = createUser("Other buyer", "other.buyer@example.com", Role.CUSTOMER);
+        mockMvc.perform(get("/api/customer/accepted-requests").session(sessionFor(other)))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
         ServiceRequest accepted = serviceRequestRepo.findById(firstRequest.getId()).orElseThrow();
         assertEquals(ServiceRequest.ACCEPTED, accepted.getStatus());
         assertEquals(technician.getId(), accepted.getTechnician().getId());
@@ -404,7 +490,63 @@ class FixnowApplicationTests {
 
         ServiceRequest completed = serviceRequestRepo.findById(firstRequest.getId()).orElseThrow();
         assertEquals(ServiceRequest.COMPLETED, completed.getStatus());
+        var returning = sessionFor(customer);
+        mockMvc.perform(get("/payment/paymob/callback").session(returning).param("success", "false"))
+                .andExpect(redirectedUrl("/customer/dashboard"));
+        mockMvc.perform(get("/customer/dashboard").session(returning)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Payment was not confirmed")));
         assertTrue(technicianRepo.findById(technician.getId()).orElseThrow().isAvailable());
+    }
+
+    @Test
+    void sharedQueueHasOneWinnerAndPrivateHistory() throws Exception {
+        User buyer = createUser("Buyer", "queue@example.com", Role.CUSTOMER);
+        User specialist = createUser("Electrician", "electric@example.com", Role.TECHNICIAN);
+        User general = createUser("General", "general@example.com", Role.TECHNICIAN);
+        Technician electrician = technicianRepo.findByUser_Id(specialist.getId()).orElseThrow();
+        electrician.setSkill("Electricity");
+        technicianRepo.save(electrician);
+        ServiceRequest job = createRequest(buyer, null, ServiceRequest.PENDING);
+        job.setCategory("ELECTRICITY");
+        job.setDescription("Replace kitchen light");
+        serviceRequestRepo.save(job);
+        String dashboard = "/technician/dashboard";
+        var description = org.hamcrest.Matchers.containsString(job.getDescription());
+        var workers = java.util.List.of(specialist, general);
+        for (User worker : workers)
+            mockMvc.perform(get(dashboard).session(sessionFor(worker)))
+                    .andExpect(status().isOk()).andExpect(content().string(description));
+
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var barrier = new java.util.concurrent.CyclicBarrier(2);
+        try {
+            var attempts = workers.stream().map(worker -> pool.submit(() -> {
+                barrier.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                return mockMvc.perform(post("/technician/request/{id}/accept", job.getId())
+                        .session(sessionFor(worker))).andReturn().getResponse().getRedirectedUrl();
+            })).toList();
+            var results = new java.util.ArrayList<String>();
+            for (var attempt : attempts) results.add(attempt.get(10, java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(results.contains(dashboard + "?success=request_accepted"));
+            assertTrue(results.contains(dashboard + "?error=accept_failed"));
+            User winner = workers.get(results.indexOf(dashboard + "?success=request_accepted"));
+            User loser = workers.get(results.indexOf(dashboard + "?error=accept_failed"));
+            assertTrue(technicianRepo.findByUser_Id(loser.getId()).orElseThrow().isAvailable());
+            mockMvc.perform(get("/technician/queue").session(sessionFor(loser)))
+                    .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.not(description)));
+            mockMvc.perform(get(dashboard).session(sessionFor(loser)))
+                    .andExpect(content().string(org.hamcrest.Matchers.not(description)));
+            mockMvc.perform(post("/technician/request/{id}/complete", job.getId()).session(sessionFor(winner)))
+                    .andExpect(redirectedUrl(dashboard + "?success=request_completed"));
+            mockMvc.perform(get(dashboard).session(sessionFor(winner)))
+                    .andExpect(content().string(org.hamcrest.Matchers.not(description)));
+            mockMvc.perform(get(dashboard).param("history", "true").session(sessionFor(winner)))
+                    .andExpect(content().string(description));
+            mockMvc.perform(get(dashboard).param("history", "true").session(sessionFor(loser)))
+                    .andExpect(content().string(org.hamcrest.Matchers.not(description)));
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test
@@ -592,6 +734,21 @@ class FixnowApplicationTests {
         assertFalse(responseBody.contains("password"));
         assertFalse(responseBody.contains(customer.getPassword()));
 
+        String feed = "/api/chat/notifications";
+        var recipient = sessionFor(technicianUser);
+        mockMvc.perform(get(feed).session(recipient))
+                .andExpect(jsonPath("$[0].content").value("Hello"))
+                .andExpect(jsonPath("$[0].job").value(request.getId()))
+                .andExpect(jsonPath("$[0].senderName").value("Chat Customer"));
+        mockMvc.perform(get(feed).session(sessionFor(customer))).andExpect(content().json("[]"));
+        mockMvc.perform(get(feed).session(sessionFor(outsider))).andExpect(content().json("[]"));
+        mockMvc.perform(post("/api/chat/read").session(recipient)
+                        .param("_csrf", csrfFor(recipient, "/technician/dashboard"))
+                        .param("job", request.getId().toString())
+                        .param("through", messageRepo.findByRequestId(request.getId()).get(0).getId().toString()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get(feed).session(recipient)).andExpect(content().json("[]"));
+
         mockMvc.perform(get("/api/chat/{requestId}", request.getId()).session(sessionFor(outsider)))
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
@@ -611,6 +768,8 @@ class FixnowApplicationTests {
         mockMvc.perform(get("/api/chat/{id}", request.getId()).session(sessionFor(customer)))
                 .andExpect(header().string("X-Chat-Open","true"))
                 .andExpect(jsonPath("$[1].content").value(question));
+        mockMvc.perform(get(feed).session(sessionFor(customer))).andExpect(jsonPath("$[0].content").value(question));
+        mockMvc.perform(get(feed).session(recipient)).andExpect(content().json("[]"));
         mockMvc.perform(post("/technician/request/{id}/complete",request.getId()).session(sessionFor(technicianUser)))
                 .andExpect(redirectedUrl("/technician/dashboard?success=request_completed"));
         mockMvc.perform(post("/api/chat/send").session(sessionFor(technicianUser))
@@ -721,28 +880,28 @@ class FixnowApplicationTests {
         String path = "/customer/request/" + job.getId() + "/payment";
         mockMvc.perform(get(path).session(sessionFor(owner)))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Check payment status")));
-        mockMvc.perform(post(path).session(sessionFor(other)).param("check","true"));
+        mockMvc.perform(paymentPost(path, other).param("check","true"));
         org.mockito.Mockito.verify(paymob, org.mockito.Mockito.never()).inquire("987");
         org.mockito.Mockito.when(paymob.inquire("987"))
                 .thenReturn(new com.fix.fixnow.service.PaymobService.Inquiry(null,"Pending"))
                 .thenReturn(new com.fix.fixnow.service.PaymobService.Inquiry("1",null))
                 .thenReturn(new com.fix.fixnow.service.PaymobService.Inquiry("62500","Declined",true))
                 .thenReturn(new com.fix.fixnow.service.PaymobService.Inquiry("62500",null));
-        mockMvc.perform(post(path).session(sessionFor(owner)).param("check","true"))
+        mockMvc.perform(paymentPost(path, owner).param("check","true"))
                 .andExpect(flash().attribute("errorMessage","Pending"));
-        mockMvc.perform(post(path).session(sessionFor(owner)).param("check","true"))
+        mockMvc.perform(paymentPost(path, owner).param("check","true"))
                 .andExpect(redirectedUrl(path));
         assertNotNull(serviceRequestRepo.findById(job.getId()).orElseThrow().activeCheckout());
-        mockMvc.perform(post(path).session(sessionFor(owner)).param("check","true"))
+        mockMvc.perform(paymentPost(path, owner).param("check","true"))
                 .andExpect(redirectedUrl(path));
         ServiceRequest declined = serviceRequestRepo.findById(job.getId()).orElseThrow();
         assertNull(declined.activeCheckout());
         assertTrue(declined.isPayable());
-        mockMvc.perform(post(path).session(sessionFor(owner)).param("check","true"))
-                .andExpect(redirectedUrl("/customer/request/" + job.getId()));
+        mockMvc.perform(paymentPost(path, owner).param("check","true"))
+                .andExpect(redirectedUrl("/customer/dashboard"));
         assertTrue(serviceRequestRepo.findById(job.getId()).orElseThrow().isPaymentHeld());
         org.mockito.Mockito.verify(paymob, org.mockito.Mockito.never()).createPaymentUrl(
-                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyBoolean());
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -869,6 +1028,27 @@ class FixnowApplicationTests {
         mockMvc.perform(get("/api/moderation/notices").session((MockHttpSession)login.getRequest().getSession()))
                 .andExpect(status().isOk());
         assertEquals(2,moderationRepo.count());
+    }
+
+    @Test
+    void customerDashboardSeparatesActiveRequestsFromHistory() throws Exception {
+        User owner = createUser("Customer", "history@example.com", Role.CUSTOMER);
+        var active = createRequest(owner, null, ServiceRequest.PENDING);
+        active.setDescription("Pending sink repair");
+        var done = createRequest(owner, null, ServiceRequest.COMPLETED);
+        done.setDescription("Finished pipe repair");
+        done.setPriceEgp(new java.math.BigDecimal("500.00"));
+        serviceRequestRepo.saveAll(java.util.List.of(active, done));
+        var session = sessionFor(owner);
+        var pending = org.hamcrest.Matchers.containsString(active.getDescription());
+        var completed = org.hamcrest.Matchers.containsString(done.getDescription());
+        mockMvc.perform(get("/customer/dashboard").session(session))
+                .andExpect(content().string(pending)).andExpect(content().string(org.hamcrest.Matchers.not(completed)))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/customer/dashboard?history=true#requests")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Payment due on completed work")));
+        mockMvc.perform(get("/customer/dashboard").param("history", "true").session(session))
+                .andExpect(content().string(completed)).andExpect(content().string(org.hamcrest.Matchers.not(pending)))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Pay remaining balance")));
     }
 
     private User createUser(String name, String email, Role role) {

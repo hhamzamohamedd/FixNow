@@ -15,6 +15,9 @@ public class Message extends PhotoOwner {
 
     private Long timestamp;
 
+    // Existing messages have NULL and should not generate retroactive alerts.
+    private Boolean unread = true;
+
     @ManyToOne
     @JoinColumn(name = "sender_id")
     private User sender;

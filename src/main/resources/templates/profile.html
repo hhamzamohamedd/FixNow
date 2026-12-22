@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Profile settings · FixNow</title><link rel="stylesheet" th:href="@{/css/fixnow-theme.css}"></head>
+<body>
+<div th:replace="~{layout/topbar-core :: topbarCore('profile')}"></div>
+<main class="page-shell section-stack">
+ <section class="hero-panel dashboard-hero"><div><p class="eyebrow">Account settings</p><h1>Profile settings</h1>
+  <p class="lead" th:text="${technician != null ? 'Technician profile changes require admin approval.' : 'Update your personal details securely.'}"></p></div></section>
+ <p class="form-message form-message-success" th:if="${successMessage}" th:text="${successMessage}"></p>
+ <p class="form-message form-message-error" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+ <form class="form-panel form-grid" method="post" th:action="@{/profile}">
+  <label>Name<input name="name" required maxlength="100" th:value="${technician?.pendingName ?: (technician?.name ?: user.name)}"></label>
+  <label>Egyptian mobile number<input name="phone" required pattern="^\+20[0-9]{10}$" maxlength="13" placeholder="+201012345678" th:value="${user.pendingPhone ?: user.phone}"></label>
+  <th:block th:if="${technician != null}">
+   <label>Skill<input name="skill" maxlength="100" th:value="${technician.pendingSkill ?: technician.skill}"></label>
+   <label>Bio<textarea name="description" maxlength="500" rows="4" th:text="${technician.pendingDescription ?: technician.description}"></textarea></label>
+  </th:block>
+  <hr><h2>Change password</h2><p class="muted">Leave the new password empty to keep it unchanged.</p>
+  <label>Old password<input name="oldPassword" type="password" autocomplete="current-password"></label>
+  <label>New password<input name="newPassword" type="password" minlength="8" autocomplete="new-password"></label>
+  <button class="btn" type="submit">Save settings</button>
+ </form>
+</main>
+<div th:replace="~{layout/base-footer :: baseFooter}"></div>
+</body></html>

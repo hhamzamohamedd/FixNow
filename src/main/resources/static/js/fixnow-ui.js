@@ -169,7 +169,7 @@
         "Active requests": "طلبات نشطة",
         "Completed": "مكتمل",
         "Ready to review": "جاهز للتقييم",
-        "Technicians available": "فنيون متاحون",
+        "Technicians online and available": "فنيون متصلون ومتاحون",
         "New service request": "طلب خدمة جديد",
         "Describe the issue, location, and urgency.": "اكتب المشكلة والموقع ودرجة الاستعجال.",
         "Create request": "إنشاء طلب",
@@ -237,6 +237,7 @@
         "Selected rating:": "التقييم المختار:",
         "Not selected": "لم يتم الاختيار",
         "Comment": "تعليق",
+        "Comment (optional)": "تعليق (اختياري)",
         "Tell us about timing, quality, communication, and trust.": "اكتب عن الالتزام بالوقت والجودة والتواصل والثقة.",
         "Submit review": "إرسال التقييم",
         "No completed service selected": "لم يتم اختيار خدمة مكتملة",
@@ -448,14 +449,29 @@
     function setupMobileNavigation() {
         var toggle = document.querySelector("[data-nav-toggle]");
         var nav = document.querySelector("[data-primary-nav]");
+        var close = document.querySelector("[data-nav-close]");
+        var backdrop = document.querySelector("[data-nav-backdrop]");
 
         if (!toggle || !nav) {
             return;
         }
 
+        function setOpen(open) {
+            nav.classList.toggle("is-open", open);
+            if (backdrop) {
+                backdrop.classList.toggle("is-visible", open);
+                backdrop.setAttribute("aria-hidden", String(!open));
+            }
+            toggle.setAttribute("aria-expanded", String(open));
+        }
+
         toggle.addEventListener("click", function () {
-            var isOpen = nav.classList.toggle("is-open");
-            toggle.setAttribute("aria-expanded", String(isOpen));
+            setOpen(!nav.classList.contains("is-open"));
+        });
+        if (close) close.addEventListener("click", function () { setOpen(false); });
+        if (backdrop) backdrop.addEventListener("click", function () { setOpen(false); });
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape" && nav.classList.contains("is-open")) setOpen(false);
         });
     }
 

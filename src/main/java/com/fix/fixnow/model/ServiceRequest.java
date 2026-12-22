@@ -34,7 +34,7 @@ public class ServiceRequest extends PhotoOwner {
     @Size(max = 255)
     private String description;
 
-    // TODO: Migrate to an enum after services/repositories/templates stop depending on String status values.
+    // NOTE: Migrate to an enum after services/repositories/templates stop depending on String status values.
     @NotBlank
     @Pattern(regexp = "PAYMENT_DUE|DEPOSIT_DUE|PENDING|ACCEPTED|ASSIGNED|COMPLETED")
     private String status;
@@ -59,35 +59,11 @@ public class ServiceRequest extends PhotoOwner {
     private String paymentStatus = "UNPAID";
 
     private String paymobOrderId;
-    private String demoReceipt;
-    private String demoDepositReceipt;
-    @Enumerated(EnumType.STRING)
-    private DemoCard demoDepositCard;
-
-    public String getDemoDepositReceipt() { return demoDepositReceipt; }
-    public DemoCard getDemoDepositCard() { return demoDepositCard; }
-    private BigDecimal demoAmount;
-    @Enumerated(EnumType.STRING)
-    private DemoCard demoPaymentCard;
-
-    public String getDemoReceipt() { return demoReceipt; }
-    public BigDecimal getDemoAmount() { return demoAmount; }
-    public DemoCard getDemoPaymentCard() { return demoPaymentCard; }
-
-    public void recordDemoPayment(DemoCard card) {
-        demoAmount = getDue();
-        demoPaymentCard = card;
-        demoReceipt = "DEMO-" + id + "-" + java.util.UUID.randomUUID().toString().substring(0, 8);
-        if (DEPOSIT_DUE.equals(status)) {
-            demoDepositReceipt = demoReceipt;
-            demoDepositCard = card;
-        }
-        getUser().cancelCardSave(paymobOrderId);
-        paymobOrderId = null;
-        recordPayment(java.time.LocalDate.now(java.time.ZoneId.of("Africa/Cairo")));
-    }
     private String depositOrderId;
     private java.time.Instant checkoutExpiry;
+    private Long offerDeadline;
+
+    public Long getOfferDeadline() { return offerDeadline; }
     @com.fasterxml.jackson.annotation.JsonIgnore
     @Column(length = 4096)
     private String checkoutUrl;
@@ -96,6 +72,10 @@ public class ServiceRequest extends PhotoOwner {
     public String activeCheckout() {
         return checkoutExpiry != null && checkoutExpiry.isAfter(java.time.Instant.now()) ? checkoutUrl : null;
     }
+    public boolean checkoutExpired() {
+        return checkoutExpiry != null && activeCheckout() == null;
+    }
+
     public void clearCheckout() {
         checkoutUrl = null;
         checkoutExpiry = null;
@@ -142,6 +122,11 @@ public class ServiceRequest extends PhotoOwner {
 
     // Snapshot the decision at checkout so later review moderation cannot change a payout.
     private Integer checkoutRating;
+    @Column(precision = 10, scale = 2)
+    private BigDecimal payoutDeductionAmount;
+    @Size(max = 500)
+    private String payoutDeductionReason;
+    private boolean payoutApproved;
 
     @Embedded
     private JobWarning warning;
@@ -158,32 +143,49 @@ public class ServiceRequest extends PhotoOwner {
     }
 
     public Integer getCheckoutRating() { return checkoutRating; }
+    public void setCheckoutRating(Integer checkoutRating) { this.checkoutRating = checkoutRating; }
+
+    public BigDecimal getPayoutDeductionAmount() { return payoutDeductionAmount == null ? BigDecimal.ZERO : payoutDeductionAmount; }
+    public String getPayoutDeductionReason() { return payoutDeductionReason; }
+    public boolean isPayoutApproved() { return payoutApproved; }
 
     public boolean isPayoutOnHold() {
         return checkoutRating != null && checkoutRating >= 1 && checkoutRating <= 3
-                && finalTransfer == null && getTransferDue().signum() > 0;
-    }
-
-    public void settleDemoPayout(int rating) {
-        if (demoReceipt == null || getEarnedDate() == null || technician == null
-                || rating < 0 || rating > 5 || checkoutRating != null || finalTransfer != null)
-            throw new IllegalStateException("Invalid demo payout");
-        checkoutRating = rating;
-        if (rating == 0 || rating >= 4) finalTransfer = "AUTO-" + demoReceipt;
-    }
-
-    public boolean approveDemoPayout() {
-        if (!isPayoutOnHold()) return false;
-        finalTransfer = "APPROVED-" + demoReceipt;
-        return true;
+                && !payoutApproved && finalTransfer == null && getTransferDue().signum() > 0;
     }
 
     public String getDepositTransfer() { return depositTransfer; }
     public String getFinalTransfer() { return finalTransfer; }
 
     public BigDecimal getTransferDue() {
-        if (technician == null || finalTransfer != null || getEarnedDate() == null) return BigDecimal.ZERO;
-        return depositTransfer == null ? getTechnicianNet() : getTechnicianNet().subtract(depositNet());
+        // Keep an automatic payout visible until an external/manual reference
+        // replaces it, so the admin can reconcile the bank transfer if needed.
+        if (technician == null || (finalTransfer != null && !finalTransfer.startsWith("AUTO-PAYOUT-"))
+                || getEarnedDate() == null) return BigDecimal.ZERO;
+        BigDecimal due = depositTransfer == null ? getTechnicianNet() : getTechnicianNet().subtract(depositNet());
+        if (payoutApproved && getPayoutDeductionAmount().signum() > 0) {
+            due = due.subtract(getPayoutDeductionAmount()).setScale(2, java.math.RoundingMode.HALF_UP);
+        }
+        return due.max(BigDecimal.ZERO);
+    }
+
+    public boolean approvePayout(BigDecimal deductionAmount, String reason, String reference) {
+        BigDecimal available = getTransferDue();
+        if (finalTransfer != null || getTransferDue().signum() <= 0
+                || deductionAmount == null || deductionAmount.signum() < 0
+                || deductionAmount.scale() > 2 || deductionAmount.compareTo(available) > 0
+                || reference == null || reference.isBlank() || reference.length() > 100
+                || (deductionAmount.signum() > 0 && (reason == null || reason.isBlank() || reason.length() > 500))) return false;
+        payoutDeductionAmount = deductionAmount.setScale(2, java.math.RoundingMode.HALF_UP);
+        payoutDeductionReason = reason == null ? "" : reason.strip();
+        payoutApproved = true;
+        finalTransfer = reference.strip();
+        return true;
+    }
+
+    public boolean autoTransferPayout() {
+        return checkoutRating != null && checkoutRating > 3 && finalTransfer == null
+                && getTransferDue().signum() > 0 && approvePayout(BigDecimal.ZERO, "", "AUTO-PAYOUT-" + id);
     }
 
     private BigDecimal depositNet() {
@@ -192,7 +194,7 @@ public class ServiceRequest extends PhotoOwner {
     }
 
     public boolean recordTransfer(BigDecimal amount, String reference, boolean finalPayment) {
-        if (checkoutRating != null || reference.isBlank() || reference.length() > 100 || amount.signum() <= 0
+        if (reference.isBlank() || reference.length() > 100 || amount.signum() <= 0
                 || !finalPayment || amount.compareTo(getTransferDue()) != 0
                 || reference.equals(depositTransfer)) return false;
         finalTransfer = reference;
@@ -257,6 +259,7 @@ public class ServiceRequest extends PhotoOwner {
             paymentStatus = "PAID";
             if (PAYMENT_DUE.equals(status)) status = PENDING;
         }
+        if (PENDING.equals(status)) offerDeadline = System.currentTimeMillis() + 30_000L;
     }
 
     @NotNull

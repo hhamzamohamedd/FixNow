@@ -6,7 +6,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 @Service
 public class TechnicianMatchingService {
@@ -15,10 +14,6 @@ public class TechnicianMatchingService {
 
     public TechnicianMatchingService(TechnicianRepo technicianRepo) {
         this.technicianRepo = technicianRepo;
-    }
-
-    public Optional<Technician> findBestAvailableMatch(String category) {
-        return findAvailableMatches(category).stream().findFirst();
     }
 
     public List<Technician> findAvailableMatches(String category) {
@@ -31,7 +26,8 @@ public class TechnicianMatchingService {
         if (technician == null) {
             return false;
         }
-        return canonicalSkill(technician.getSkill()).equals(canonicalSkill(category));
+        String skill = canonicalSkill(technician.getSkill());
+        return !skill.isBlank() && ("general maintenance".equals(skill) || skill.equals(canonicalSkill(category)));
     }
 
     public String canonicalSkill(String value) {

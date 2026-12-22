@@ -5,6 +5,7 @@ import com.fix.fixnow.model.Role;
 import com.fix.fixnow.model.User;
 import com.fix.fixnow.security.SessionAuthConstants;
 import com.fix.fixnow.service.AuthService;
+import com.fix.fixnow.service.TechnicianPresence;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -20,8 +21,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class AuthController {
 
     private final AuthService authService;
+    private final TechnicianPresence presence;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, TechnicianPresence presence) {
+        this.presence = presence;
         this.authService = authService;
     }
 
@@ -58,7 +61,7 @@ public class AuthController {
             RedirectAttributes redirectAttributes
     ) {
         Role requestedRole = publicRegistrationRole(role);
-        if (isBlank(name) || isBlank(email) || isBlank(phone) || isBlank(password) || requestedRole == null) {
+        if (isBlank(name) || isBlank(email) || isBlank(phone) || !phone.trim().matches("^\\+20[0-9]{10}$") || isBlank(password) || requestedRole == null) {
             redirectAttributes.addFlashAttribute("errorMessage", "Please complete all registration fields correctly.");
             return "redirect:/register?error";
         }
@@ -79,7 +82,7 @@ public class AuthController {
         user.setRole(requestedRole);
 
         try {
-            User savedUser = authService.register(user, skill, description);
+            authService.register(user, skill, description);
             session.invalidate();
             redirectAttributes.addFlashAttribute("successMessage", "Account created successfully");
             return "redirect:/login?success=registered";
@@ -166,5 +169,6 @@ public class AuthController {
         session.setAttribute(SessionAuthConstants.AUTH_NAME, user.getName());
         session.setAttribute(SessionAuthConstants.AUTH_EMAIL, user.getEmail());
         session.setAttribute(SessionAuthConstants.AUTH_ROLE, user.getRole().name());
+        presence.onLogin(session, user);
     }
 }

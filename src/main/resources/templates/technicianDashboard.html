@@ -10,7 +10,7 @@
 <body>
 <div th:replace="~{layout/topbar-core :: topbarCore('technician')}">
     <header class="site-topbar">
-        <a class="brand-lockup" href="#"><span class="brand-symbol">FN</span><span><strong>FixNow</strong><small>Fast home emergency services</small></span></a>
+        <a class="brand-lockup" href="#"><span class="brand-symbol"><img src="/images/fixnow.jpg" th:src="@{/images/fixnow.jpg}" alt="FixNow"></span><span><small>Fast home emergency services</small></span></a>
     </header>
 </div>
 
@@ -26,7 +26,7 @@
         <div>
             <p class="eyebrow">Technician workspace</p>
             <h1>Welcome, <span th:text="${technicianName} ?: 'Technician'">Technician</span></h1>
-            <p class="lead">Assigned jobs and availability controls will appear here once technician data is connected.</p>
+            <p class="lead">The first available technician to accept a request gets the job.</p>
         </div>
         <span class="status-badge status-waiting" th:text="${availabilityStatus} ?: 'Availability not set'">Availability not set</span>
     </section>
@@ -55,11 +55,12 @@
         </form>
     </section>
 
-    <section class="timeline-panel compact-timeline">
-        <p class="eyebrow">Request timeline</p>
-        <h2>PENDING -> ASSIGNED -> ACCEPTED -> COMPLETED</h2>
-        <p class="muted">Matched jobs arrive as assigned, then you accept them before completing the work.</p>
-    </section>
+    <nav class="button-row" aria-label="Job views">
+        <a th:href="@{/technician/dashboard}" th:class="${history ? 'btn-secondary' : 'btn'}"
+           th:attr="aria-current=${history ? null : 'page'}">New &amp; active jobs</a>
+        <a th:href="@{/technician/dashboard(history=true)}" th:class="${history ? 'btn' : 'btn-secondary'}"
+           th:attr="aria-current=${history ? 'page' : null}" th:text="|Job history (${completedJobsCount})|">Job history</a>
+    </nav>
 
     <section class="stats-row" aria-label="Technician job statistics">
         <article class="stat-card">
@@ -68,7 +69,7 @@
         </article>
         <article class="stat-card">
             <span class="metric-icon">Q</span>
-            <div><strong th:text="${availableRequestsCount} ?: '0'">0</strong><span>Available requests</span></div>
+            <div><strong id="available-count" th:text="${availableRequestsCount} ?: '0'">0</strong><span>Available requests</span></div>
         </article>
         <article class="stat-card">
             <span class="metric-icon">D</span>
@@ -95,18 +96,33 @@
             </form>
         </article>
     </th:block>
-    <section class="job-board" aria-label="Technician jobs">
-        <section class="job-column" th:each="queue : ${ {false, true} }"
-                 th:with="jobs=${queue ? availableRequests : assignedRequests}">
+    <th:block th:unless="${history}">
+        <aside id="offers" aria-label="Incoming requests" aria-live="polite" th:attr="data-url=@{/technician/queue}"></aside>
+        <p id="queue-status" class="muted" role="status" hidden></p>
+        <template id="offer-card">
+            <article class="offer">
+                <div class="offer-top"><strong>Incoming request</strong><span role="timer"></span></div>
+                <progress max="30" aria-label="Seconds remaining"></progress>
+                <h3></h3>
+                <p></p>
+                <div class="button-row"><button type="button" class="btn-secondary">Pass</button></div>
+            </article>
+        </template>
+    </th:block>
+    <section class="job-board" th:fragment="jobBoard" aria-label="Technician jobs" th:attr="data-time=${serverTime}">
+        <section class="job-column" th:each="queue : ${columns}"
+                 th:id="${queue ? 'open-requests' : 'my-jobs'}"
+                 th:with="jobs=${queue ? availableRequests : visibleJobs}">
             <header class="job-heading">
-                <h2 th:text="${queue ? 'Available customer requests' : 'Your assigned jobs'}">Your assigned jobs</h2>
+                <h2 th:text="${history ? 'Completed jobs' : (queue ? 'New requests' : 'Active jobs')}">Your assigned jobs</h2>
                 <span th:text="${#lists.size(jobs)}">1</span>
             </header>
             <div class="job-empty" th:if="${#lists.isEmpty(jobs)}">
-                <h3 th:text="${queue ? 'No open queue items yet' : 'No assigned jobs yet'}"></h3>
-                <p th:text="${queue ? 'New pending customer requests will appear here.' : 'Accepted and assigned jobs will appear in this area.'}"></p>
+                <h3 th:text="${history ? 'No completed jobs yet' : (queue ? 'No new requests' : 'No active jobs')}"></h3>
+                <p th:unless="${history}" th:text="${queue ? 'New pending customer requests will appear here.' : 'Accepted and assigned jobs will appear in this area.'}"></p>
             </div>
-            <article class="job-ticket" th:each="request : ${jobs}">
+            <article class="job-ticket" th:each="request : ${jobs}"
+                     th:attr="data-id=${request.id},data-deadline=${request.offerDeadline},data-net=${request.technicianNet}">
                 <header class="job-title">
                     <h3 th:text="${#strings.replace(#strings.toLowerCase(request.category), '_', ' ')}">Plumbing</h3>
                     <span class="job-id" th:text="${'#' + request.id}">#513</span>
@@ -131,7 +147,6 @@
                             <dd th:text="|−${request.commission} EGP|"></dd></div>
                         <div class="job-net"><dt>Your net</dt><dd th:text="${request.technicianNet + ' EGP'}"></dd></div>
                     </dl>
-                    <small th:if="${request.demoReceipt != null}">Simulated payment</small>
                     <p class="job-payment">
                         <svg th:if="${request.paymentHeld}" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>
@@ -164,5 +179,6 @@
 <script th:src="@{/js/fixnow-ui.js}" src="../static/js/fixnow-ui.js"></script>
 <script th:src="@{/js/photo-picker.js}"></script>
 <script th:src="@{/js/job-chat.js}"></script>
+<script th:unless="${history}" th:src="@{/js/technician-queue.js}"></script>
 </body>
 </html>

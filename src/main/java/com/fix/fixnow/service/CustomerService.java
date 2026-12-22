@@ -16,20 +16,17 @@ public class CustomerService {
     private final ServiceRequestRepo serviceRequestRepo;
     private final ReviewRepo reviewRepo;
     private final TechnicianRepo technicianRepo;
-    private final TechnicianMatchingService technicianMatchingService;
     private final PricingService pricingService;
 
     public CustomerService(
             ServiceRequestRepo serviceRequestRepo,
             ReviewRepo reviewRepo,
             TechnicianRepo technicianRepo,
-            TechnicianMatchingService technicianMatchingService,
             PricingService pricingService
     ) {
         this.serviceRequestRepo = serviceRequestRepo;
         this.reviewRepo = reviewRepo;
         this.technicianRepo = technicianRepo;
-        this.technicianMatchingService = technicianMatchingService;
         this.pricingService = pricingService;
     }
 
@@ -63,36 +60,7 @@ public class CustomerService {
         if (!request.isPayable() || !request.getDue().movePointRight(2).toPlainString().equals(amountCents))
             return false;
         request.recordPayment(java.time.LocalDate.now(java.time.ZoneId.of("Africa/Cairo")));
-        if (ServiceRequest.PENDING.equals(request.getStatus())) matchAfterPayment(request);
         return true;
-    }
-
-    @Transactional
-    public void payInDemo(ServiceRequest request, com.fix.fixnow.model.DemoCard card, boolean save,
-                          int rating, String comment) {
-        request.recordDemoPayment(card);
-        if (save) request.getUser().setDemoCard(card);
-        if (ServiceRequest.COMPLETED.equals(request.getStatus())) {
-            if (rating > 0) {
-                Review review = new Review();
-                review.setRequest(request);
-                review.setUser(request.getUser());
-                review.setRating(rating);
-                review.setComment(comment.isBlank() ? "Rating only" : comment);
-                addReview(review);
-            }
-            request.settleDemoPayout(rating);
-        }
-        if (ServiceRequest.PENDING.equals(request.getStatus())) matchAfterPayment(request);
-    }
-
-    private void matchAfterPayment(ServiceRequest request) {
-        if (request.getUser().isSuspended()) return;
-        technicianMatchingService.findBestAvailableMatch(request.getCategory()).ifPresent(technician -> {
-            request.setTechnician(technician);
-            request.setStatus(ServiceRequest.ASSIGNED);
-            technician.setAvailable(false);
-        });
     }
 
     public List<ServiceRequest> getMyRequests(Long customerId) {
@@ -131,6 +99,9 @@ public class CustomerService {
         review.setRequest(request);
         review.setTechnician(fullTech);
         Review savedReview = reviewRepo.save(review);
+        request.setCheckoutRating(savedReview.getRating());
+        if (savedReview.getRating() > 3) request.autoTransferPayout();
+        serviceRequestRepo.save(request);
 
         List<Review> reviews = reviewRepo.findByTechnician_Id(fullTech.getId());
         double avg = reviews.stream().mapToInt(Review::getRating).average().orElse(savedReview.getRating());

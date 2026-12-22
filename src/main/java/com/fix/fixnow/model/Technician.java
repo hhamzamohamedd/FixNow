@@ -26,6 +26,9 @@ public class Technician {
 
     @Size(max = 500)
     private String description;
+    private String pendingName;
+    private String pendingSkill;
+    private String pendingDescription;
 
     @DecimalMin("0.0")
     @DecimalMax("5.0")
@@ -34,7 +37,7 @@ public class Technician {
 
     @NotNull
     @OneToOne(fetch = FetchType.LAZY)
-    // TODO: Enforce a real FK after existing technician rows are verified to have matching users.
+    // NOTE: Enforce a real FK after existing technician rows are verified to have matching users.
     @JoinColumn(name = "user_id", unique = true, foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
     private User user;
 
@@ -75,6 +78,12 @@ public class Technician {
     public void setDescription(String description) {
         this.description = description;
     }
+    public String getPendingName() { return pendingName; }
+    public void setPendingName(String value) { pendingName = value; }
+    public String getPendingSkill() { return pendingSkill; }
+    public void setPendingSkill(String value) { pendingSkill = value; }
+    public String getPendingDescription() { return pendingDescription; }
+    public void setPendingDescription(String value) { pendingDescription = value; }
 
     public double getRating() {
         return rating;

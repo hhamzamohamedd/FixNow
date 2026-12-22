@@ -4,11 +4,10 @@ import com.fix.fixnow.dto.ReviewDTO;
 import com.fix.fixnow.dto.ServiceRequestDTO;
 import com.fix.fixnow.model.Review;
 import com.fix.fixnow.model.ServiceRequest;
-import com.fix.fixnow.model.Technician;
 import com.fix.fixnow.model.User;
 import com.fix.fixnow.repository.ReviewRepo;
 import com.fix.fixnow.repository.ServiceRequestRepo;
-import com.fix.fixnow.repository.TechnicianRepo;
+import com.fix.fixnow.service.TechnicianPresence;
 import com.fix.fixnow.repository.UserRepo;
 import com.fix.fixnow.security.SessionAuthConstants;
 import com.fix.fixnow.service.CustomerService;
@@ -25,55 +24,74 @@ import java.util.Optional;
 @Controller
 public class CustomerController {
 
-    @org.springframework.beans.factory.annotation.Value("${fixnow.payment.mode:demo}")
-    private String paymentMode;
-
-    @ModelAttribute("demoMode")
-    public boolean demoMode() { return "demo".equals(paymentMode); }
-
     private final CustomerService customerService;
     private final ServiceRequestRepo serviceRequestRepo;
     private final UserRepo userRepo;
-    private final TechnicianRepo technicianRepo;
+    private final TechnicianPresence presence;
     private final ReviewRepo reviewRepo;
     private final RequestTimelineService requestTimelineService;
     private final com.fix.fixnow.service.PricingService pricingService;
 
-    public CustomerController(CustomerService customerService, ServiceRequestRepo serviceRequestRepo, UserRepo userRepo, TechnicianRepo technicianRepo, ReviewRepo reviewRepo, RequestTimelineService requestTimelineService, com.fix.fixnow.service.PricingService pricingService) {
+    public CustomerController(CustomerService customerService, ServiceRequestRepo serviceRequestRepo, UserRepo userRepo, TechnicianPresence presence, ReviewRepo reviewRepo, RequestTimelineService requestTimelineService, com.fix.fixnow.service.PricingService pricingService) {
         this.customerService = customerService;
         this.serviceRequestRepo = serviceRequestRepo;
         this.userRepo = userRepo;
-        this.technicianRepo = technicianRepo;
+        this.presence = presence;
         this.reviewRepo = reviewRepo;
         this.requestTimelineService = requestTimelineService;
         this.pricingService = pricingService;
     }
 
+    @GetMapping("/api/customer/accepted-requests")
+    @ResponseBody
+    public List<Long> acceptedRequests(HttpSession session) {
+        return serviceRequestRepo.acceptedRequestIds(currentUserId(session));
+    }
+
+    @GetMapping("/api/customer/request-statuses")
+    @ResponseBody
+    public java.util.Map<Long, String> requestStatuses(HttpSession session) {
+        Long userId = currentUserId(session);
+        if (userId == null) return java.util.Map.of();
+        return customerService.getMyRequests(userId).stream()
+                .filter(request -> request.getId() != null)
+                .collect(java.util.stream.Collectors.toMap(ServiceRequest::getId, ServiceRequest::getStatus));
+    }
+
+    @GetMapping("/api/customer/available-technicians")
+    @ResponseBody
+    public long availableTechnicians(jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("X-Presence-Revision", Long.toString(presence.revision()));
+        return presence.countAvailable();
+    }
+
     @GetMapping("/customer/dashboard")
-    public String dashboard(HttpSession session, Model model) {
+    public String dashboard(HttpSession session, Model model, @RequestParam(defaultValue = "false") boolean history) {
         Long userId = currentUserId(session);
         if (userId == null) {
             return "redirect:/login";
         }
 
-        if (demoMode()) model.addAttribute("demoCard", userRepo.findById(userId).map(User::getDemoCard).orElse(null));
         List<ServiceRequest> requests = customerService.getMyRequests(userId);
         List<Long> reviewableRequestIds = requests.stream()
                 .filter(this::isReviewable)
                 .map(ServiceRequest::getId)
                 .toList();
-        model.addAttribute("requests", requests);
-        model.addAttribute("activeRequestsCount", requests.stream().filter(request -> !ServiceRequest.COMPLETED.equals(request.getStatus())).count());
-        model.addAttribute("completedRequestsCount", requests.stream().filter(request -> ServiceRequest.COMPLETED.equals(request.getStatus())).count());
+        var groups = requests.stream().sorted(java.util.Comparator.comparing(ServiceRequest::getId).reversed())
+                .collect(java.util.stream.Collectors.partitioningBy(job -> ServiceRequest.COMPLETED.equals(job.getStatus())));
+        model.addAttribute("history", history);
+        model.addAttribute("requests", groups.get(history));
+        model.addAttribute("activeRequestsCount", groups.get(false).size());
+        model.addAttribute("completedRequestsCount", groups.get(true).size());
+        model.addAttribute("balanceDue", groups.get(true).stream().anyMatch(ServiceRequest::isPayable));
         model.addAttribute("pendingReviewsCount", reviewableRequestIds.size());
         model.addAttribute("reviewableRequestIds", reviewableRequestIds);
         model.addAttribute("firstReviewableRequestId", reviewableRequestIds.stream().findFirst().orElse(null));
-        model.addAttribute("nearbyTechniciansCount", technicianRepo.countAvailableRealTechnicians());
+        model.addAttribute("presenceRevision", presence.revision());
+        model.addAttribute("nearbyTechniciansCount", presence.countAvailable());
 
-        requests.stream().findFirst().ifPresent(request -> {
-            model.addAttribute("activeRequestTitle", "Request #" + request.getId());
-            model.addAttribute("activeRequestStatus", request.getStatus());
-        });
+        groups.get(false).stream().findFirst().ifPresent(request ->
+                model.addAttribute("activeRequestStatus", request.getStatus()));
 
         Object customerName = session.getAttribute(SessionAuthConstants.AUTH_NAME);
         if (customerName != null) {
@@ -219,7 +237,8 @@ public class CustomerController {
         if (userId == null) {
             return "redirect:/login";
         }
-        if (dto.getRequestId() == null || dto.getRating() < 1 || dto.getRating() > 5 || !hasText(dto.getComment())) {
+        String comment = dto.getComment() == null ? "" : dto.getComment().strip();
+        if (dto.getRequestId() == null || dto.getRating() < 1 || dto.getRating() > 5 || comment.length() > 255) {
             redirectAttributes.addFlashAttribute("errorMessage", "Please choose a completed request and provide a valid review.");
             return "redirect:/customer/dashboard?error=invalid_review";
         }
@@ -239,13 +258,13 @@ public class CustomerController {
         if (serviceRequest.getUser() == null || !userId.equals(serviceRequest.getUser().getId())) {
             return "redirect:/access-denied";
         }
-        if (serviceRequest.getTechnician() == null || !ServiceRequest.COMPLETED.equals(serviceRequest.getStatus()) || reviewRepo.existsByRequest_Id(serviceRequest.getId())) {
+        if (!isReviewable(serviceRequest)) {
             return "redirect:/customer/dashboard?error=review_not_available";
         }
 
         Review review = new Review();
         review.setRating(dto.getRating());
-        review.setComment(dto.getComment().trim());
+        review.setComment(comment);
         review.setUser(optionalUser.get());
         review.setTechnician(serviceRequest.getTechnician());
         review.setRequest(serviceRequest);

@@ -29,7 +29,8 @@ public class TechnicianService {
 
     public List<ServiceRequest> getAvailableRequests() {
         return serviceRequestRepo.findByStatusAndTechnicianIsNull(ServiceRequest.PENDING).stream()
-                .filter(job -> !job.getUser().isSuspended()).toList();
+                .filter(job -> !job.getUser().isSuspended())
+                .sorted(java.util.Comparator.comparing(ServiceRequest::getId).reversed()).toList();
     }
 
     public List<ServiceRequest> getAvailableRequestsForTechnician(Long technicianId) {
@@ -51,10 +52,10 @@ public class TechnicianService {
 
     @Transactional
     public ServiceRequest acceptRequest(Long requestId, Long technicianId) {
-        ServiceRequest request = serviceRequestRepo.findById(requestId)
+        ServiceRequest request = serviceRequestRepo.findLockedById(requestId)
                 .orElseThrow(() -> new RuntimeException("Sorry your order is currently unavailable, please wait"));
 
-        Technician technician = technicianRepo.findById(technicianId)
+        Technician technician = technicianRepo.findLockedById(technicianId)
                 .orElseThrow(() -> new RuntimeException("Technicians are currently busy"));
 
         if (request.getUser().isSuspended() || technician.getUser().isSuspended())
@@ -92,7 +93,7 @@ public class TechnicianService {
 
     @Transactional
     public ServiceRequest completeRequest(Long requestId, Long technicianId) {
-        ServiceRequest request = serviceRequestRepo.findById(requestId)
+        ServiceRequest request = serviceRequestRepo.findLockedById(requestId)
                 .orElseThrow(() -> new RuntimeException("Sorry your order is currently unavailable, please wait"));
 
         if (!request.getStatus().equals(ServiceRequest.ACCEPTED)) {
@@ -106,10 +107,6 @@ public class TechnicianService {
 
         request.getTechnician().setAvailable(true);
         request.complete();
-        // Older demo bookings could be paid in full before the job started.
-        if (request.getDemoReceipt() != null && "PAID".equals(request.getPaymentStatus())) {
-            request.settleDemoPayout(0);
-        }
         return serviceRequestRepo.save(request);
     }
 
@@ -119,7 +116,7 @@ public class TechnicianService {
 
     @Transactional
     public Technician updateAvailability(Long technicianId, boolean available) {
-        Technician technician = technicianRepo.findById(technicianId)
+        Technician technician = technicianRepo.findLockedById(technicianId)
                 .orElseThrow(() -> new RuntimeException("Technician profile not found"));
 
         if (available && hasActiveAssignedJobs(technicianId)) {

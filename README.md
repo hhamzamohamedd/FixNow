@@ -232,7 +232,7 @@ The project strictly adheres to enterprise-level software patterns:
 
 ### 📈 Future Improvements
 - **WebSockets:** Upgrade chat from polling to real-time communication.
-- **Payments:** Integration with Stripe for automated service billing.
+- **Payments:** Paymob deposit and remaining balance. See [payment setup](PAYMENTS.md).
 - **Cloud Migration:** Native profiles for AWS/Azure and PostgreSQL support.
 
 ---

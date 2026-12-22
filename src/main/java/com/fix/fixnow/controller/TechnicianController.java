@@ -26,8 +26,21 @@ public class TechnicianController {
         this.technicianRepo = technicianRepo;
     }
 
+    @GetMapping("/queue")
+    public String queue(HttpSession session, Model model) {
+        Long id = currentTechnicianId(session);
+        if (id == null) return "redirect:/login";
+        model.addAttribute("availableRequests", technicianService.getAvailableRequestsForTechnician(id));
+        model.addAttribute("columns", List.of(true));
+        model.addAttribute("history", false);
+        model.addAttribute("serverTime", System.currentTimeMillis());
+        return "technicianDashboard :: jobBoard";
+    }
+
     @GetMapping("/dashboard")
-    public String dashboard(HttpSession session, Model model) {
+    public String dashboard(HttpSession session, Model model, @RequestParam(defaultValue = "false") boolean history) {
+        model.addAttribute("history", history);
+        model.addAttribute("columns", history ? List.of(false) : List.of(true, false));
         Long userId = currentUserId(session);
         if (userId == null) {
             return "redirect:/login";
@@ -54,6 +67,9 @@ public class TechnicianController {
             model.addAttribute("availableRequests", availableRequests);
             model.addAttribute("availableRequestsCount", availableRequests.size());
             model.addAttribute("assignedRequests", assignedRequests);
+            model.addAttribute("visibleJobs", assignedRequests.stream()
+                    .filter(job -> ServiceRequest.COMPLETED.equals(job.getStatus()) == history)
+                    .sorted(java.util.Comparator.comparing(ServiceRequest::getId).reversed()).toList());
             model.addAttribute("assignedJobsCount", assignedRequests.stream().filter(request -> !ServiceRequest.COMPLETED.equals(request.getStatus())).count());
             model.addAttribute("completedJobsCount", assignedRequests.stream().filter(request -> ServiceRequest.COMPLETED.equals(request.getStatus())).count());
             model.addAttribute("totalEarningsEgp", technicianService.getTotalEarnings(technicianId));
@@ -69,6 +85,7 @@ public class TechnicianController {
             model.addAttribute("availableRequests", List.of());
             model.addAttribute("availableRequestsCount", 0);
             model.addAttribute("assignedRequests", List.of());
+            model.addAttribute("visibleJobs", List.of());
             model.addAttribute("assignedJobsCount", 0);
             model.addAttribute("completedJobsCount", 0);
             model.addAttribute("totalEarningsEgp", java.math.BigDecimal.ZERO);
@@ -83,6 +100,7 @@ public class TechnicianController {
             model.addAttribute("technicianName", technicianName);
         }
 
+        model.addAttribute("serverTime", System.currentTimeMillis());
         return "technicianDashboard";
     }
 
@@ -126,7 +144,7 @@ public class TechnicianController {
             redirectAttributes.addFlashAttribute("successMessage", "Request accepted successfully.");
             return "redirect:/technician/dashboard?success=request_accepted";
         } catch (RuntimeException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Could not accept request.");
+            redirectAttributes.addFlashAttribute("errorMessage", "This request is no longer available to you. Check your active jobs or choose another request.");
             return "redirect:/technician/dashboard?error=accept_failed";
         }
     }
@@ -150,9 +168,8 @@ public class TechnicianController {
     }
 
     private Long currentTechnicianId(HttpSession session) {
-        return currentTechnician(session)
-                .map(Technician::getId)
-                .orElse(null);
+        Long userId = currentUserId(session);
+        return userId == null ? null : technicianRepo.findIdByUserId(userId).orElse(null);
     }
 
     private Optional<Technician> currentTechnician(HttpSession session) {

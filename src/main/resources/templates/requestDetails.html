@@ -9,11 +9,11 @@
 <body>
 <div th:replace="~{layout/topbar-core :: topbarCore('customer')}">
     <header class="site-topbar">
-        <a class="brand-lockup" href="#"><span class="brand-symbol">FN</span><span><strong>FixNow</strong><small>Fast home emergency services</small></span></a>
+        <a class="brand-lockup" href="#"><span class="brand-symbol"><img src="/images/fixnow.jpg" th:src="@{/images/fixnow.jpg}" alt="FixNow"></span><span><small>Fast home emergency services</small></span></a>
     </header>
 </div>
 
-<main class="page-shell section-stack">
+<main class="page-shell section-stack" th:attr="data-status-url=@{/api/customer/request-statuses},data-request-id=${requestId},data-request-status=${requestStatus}">
     <p class="form-message form-message-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}">Error</p>
     <p class="form-message form-message-success" role="status" th:if="${successMessage}" th:text="${successMessage}">Success</p>
     <div th:replace="~{layout/nav-bridge :: navBridge('Track Request', 'Request information is neutral until controller data is available.', 'Request details')}">
@@ -89,8 +89,6 @@
                 Create a request first, then this page can display status and assignment data.
             </p>
             <div class="button-row">
-                <a class="btn-secondary" th:if="${demoMode and request.demoReceipt != null and !request.payable}"
-                   th:href="@{/customer/request/{id}/payment(id=${requestId})}">View demo receipt</a>
                 <form th:if="${request.payable}" th:action="@{/customer/request/{id}/payment(id=${requestId})}" method="get">
                     <button class="btn" type="submit">Pay <span th:text="${due} + ' EGP'">500.00 EGP</span></button>
                 </form>
@@ -108,5 +106,6 @@
 <script th:src="@{/js/fixnow-ui.js}" src="../static/js/fixnow-ui.js"></script>
 <script th:src="@{/js/photo-picker.js}"></script>
 <script th:src="@{/js/job-chat.js}"></script>
+<script th:src="@{/js/customer-requests.js}"></script>
 </body>
 </html>

@@ -18,7 +18,7 @@
 <body>
 <div th:replace="~{layout/topbar-core :: topbarCore('admin')}">
     <header class="site-topbar">
-        <a class="brand-lockup" href="#"><span class="brand-symbol">FN</span><span><strong>FixNow</strong><small>Fast home emergency services</small></span></a>
+        <a class="brand-lockup" href="#"><span class="brand-symbol"><img src="/images/fixnow.jpg" th:src="@{/images/fixnow.jpg}" alt="FixNow"></span><span><small>Fast home emergency services</small></span></a>
     </header>
 </div>
 
@@ -36,6 +36,7 @@
             <h1>Welcome, <span th:text="${adminName} ?: 'Admin'">Admin</span></h1>
             <p class="lead">Monitor requests, payments, reviews and conversations.</p>
             <div class="button-row">
+                <a href="#analytics" class="btn-secondary">Business analytics</a>
                 <a href="#moderation" class="btn-secondary">Live chat moderation</a>
                 <a href="#accounts" class="btn-secondary">Accounts</a>
                 <a href="#moderation-history" class="btn-secondary">Moderation history</a>
@@ -43,6 +44,18 @@
         </div>
         <span class="status-badge status-waiting" th:text="${systemStatus} ?: 'Awaiting system data'">Awaiting system data</span>
     </section>
+
+    <nav class="dashboard-tabs" aria-label="Dashboard sections">
+        <a href="#analytics">Analytics</a>
+        <a href="#finance">Finance</a>
+        <a href="#transfers">Payouts</a>
+        <a href="#transactions">Transactions</a>
+        <a href="#reviews">Reviews</a>
+        <a href="#conversations">Conversations</a>
+        <a href="#moderation">Live chat</a>
+        <a href="#accounts">Accounts</a>
+        <a href="#dispatch">Dispatch</a>
+    </nav>
 
     <section class="stats-row" aria-label="Admin system metrics">
         <article class="stat-card">
@@ -68,6 +81,50 @@
         <article class="stat-card">
             <span class="metric-icon">EGP</span>
             <div><strong th:text="${paidRevenue} ?: '0.00'">0.00</strong><span th:text="${preview ? 'Preview collections' : 'Collected in date range'}">Collected in date range</span></div>
+        </article>
+    </section>
+
+    <section class="summary-panel section-stack analytics-panel" id="analytics">
+        <div class="button-row">
+            <div>
+                <p class="eyebrow">Business intelligence · last 30 days</p>
+                <h2>Growth &amp; customer analytics</h2>
+                <p class="muted">Understand reach, demand, service quality, and the money flowing through FixNow.</p>
+            </div>
+            <span class="status-badge status-live">Live first-party data</span>
+        </div>
+        <div class="grid grid-4 analytics-kpis">
+            <article class="action-card"><p>Page views today</p><h2 th:text="${viewsToday}">0</h2><small class="muted" th:text="|${visitorsToday} unique visitors|">0 unique visitors</small></article>
+            <article class="action-card"><p>Monthly reach</p><h2 th:text="${visitorsThisMonth}">0</h2><small class="muted" th:text="|${viewsThisMonth} total views|">0 total views</small></article>
+            <article class="action-card"><p>Completed jobs</p><h2 th:text="${completedRequests}">0</h2><small class="muted">Successful service delivery</small></article>
+            <article class="action-card"><p>Request / visitor ratio</p><h2 th:text="|${conversionRate}%|">0%</h2><small class="muted">Demand signal, not a payment conversion</small></article>
+        </div>
+        <div class="grid grid-2 analytics-detail-grid">
+            <article class="action-card analytics-chart">
+                <div class="card-head"><div><p class="eyebrow">Traffic trend</p><h3>Views over the last 7 days</h3></div><span class="muted">Views · visitors</span></div>
+                <div class="analytics-bars">
+                    <div class="analytics-day" th:each="day : ${dailyAnalytics}">
+                        <div class="bar-group"><span class="bar views" th:style="|height:${day.views == 0 ? 4 : day.views * 12}px|" th:title="|${day.views} views|"></span><span class="bar visitors" th:style="|height:${day.visitors == 0 ? 4 : day.visitors * 12}px|" th:title="|${day.visitors} visitors|"></span></div>
+                        <small th:text="${day.label}">Mon</small>
+                    </div>
+                </div>
+                <div class="analytics-legend"><span><i class="legend-dot views"></i>Views</span><span><i class="legend-dot visitors"></i>Unique visitors</span></div>
+            </article>
+            <article class="action-card">
+                <div class="card-head"><div><p class="eyebrow">Demand &amp; trust</p><h3>What customers tell us</h3></div></div>
+                <dl class="summary-list analytics-list">
+                    <div><dt>Average rating</dt><dd th:text="|${averageRating} / 5|">0 / 5</dd></div>
+                    <div><dt>Total reviews</dt><dd th:text="${reviewsCount}">0</dd></div>
+                    <div><dt>Registered users</dt><dd th:text="${usersCount}">0</dd></div>
+                    <div><dt>Technicians available</dt><dd th:text="${techniciansCount}">0</dd></div>
+                </dl>
+            </article>
+        </div>
+        <article class="action-card top-pages-card">
+            <div class="card-head"><div><p class="eyebrow">Content performance</p><h3>Most visited pages</h3></div><span class="muted">This month</span></div>
+            <div class="top-pages" th:if="${!topPages.isEmpty()}"><div class="top-page" th:each="page : ${topPages}"><span th:text="${page.key}">/</span><strong th:text="${page.value}">0</strong></div></div>
+            <p class="muted" th:if="${topPages.isEmpty()}">No page views recorded yet. Open the public pages to start collecting traffic data.</p>
+            <small class="muted">Visitor IDs are random first-party cookies. No IP addresses or personal browsing identities are stored.</small>
         </article>
     </section>
 
@@ -97,21 +154,31 @@
     <section id="transfers" class="summary-panel section-stack">
         <h2>Technician payouts</h2>
         <p class="eyebrow" th:text="|${heldCount} awaiting approval|"></p>
-        <p class="muted">Demo payouts are automatic for 4–5 stars or a skipped review. Approve jobs rated 1–3 stars after checking the feedback. All amounts are net of commission.</p>
+        <p class="muted">Ratings above 3 are transferred automatically. Ratings of 3 or below wait here for your approval; you may send all earnings or deduct 20 EGP, 30 EGP, 50 EGP, or a custom amount with a reason.</p>
         <p role="status" th:if="${transferMessage}" th:text="${transferMessage}"></p>
         <th:block th:each="job : ${allRequests}">
             <article class="action-card" th:if="${job.payoutOnHold}" th:with="feedback=${payoutReviews[job.id]}">
                 <span class="status-badge status-alert" th:text="|Checkout rating · ${job.checkoutRating}/5|"></span>
                 <h3 th:text="|#${job.id} · ${job.technician.name} · ${job.category}|"></h3>
                 <p th:text="${feedback != null ? feedback.comment : 'Review removed. Original rating retained for approval.'}"></p>
-                <div th:replace="~{layout/admin-actions :: warning(${job}, ${feedback != null ? feedback.rating : job.checkoutRating})}"></div>
-                <form method="post" th:action="@{/admin/manage/payout/{id}/approve(id=${job.id})}">
-                    <button class="btn" type="submit" th:text="|Approve demo payout · ${job.transferDue} EGP|"></button>
+                <form class="section-stack" method="post" th:action="@{/admin/request/{id}/payout-approve(id=${job.id})}">
+                    <label>Deduct from technician
+                        <select name="deductionAmount" required>
+                            <option value="0">Send all (0 EGP deduction)</option>
+                            <option value="20">Deduct 20 EGP</option>
+                            <option value="30">Deduct 30 EGP</option>
+                            <option value="50">Deduct 50 EGP</option>
+                            <option value="custom">Custom amount</option>
+                        </select>
+                    </label>
+                    <label>Custom deduction (EGP)<input type="number" name="customDeductionAmount" min="0" max="1000000" step="0.01" placeholder="Only used for Custom amount"></label>
+                    <label>Reason <textarea name="reason" maxlength="500" placeholder="Required when deducting money"></textarea></label>
+                    <button class="btn" type="submit">Approve payout and transfer</button>
                 </form>
+                <div th:replace="~{layout/admin-actions :: warning(${job}, ${feedback != null ? feedback.rating : job.checkoutRating})}"></div>
             </article>
-            <form class="button-row" th:if="${job.checkoutRating == null and job.transferDue.signum() > 0}" method="post"
+            <form class="button-row" th:if="${job.transferDue.signum() > 0}" method="post"
                   th:action="@{/admin/request/{id}/transfer(id=${job.id})}">
-                <span class="status-badge" th:if="${job.demoReceipt != null}">Demo only</span>
                 <strong th:text="${'#' + job.id + ' · ' + job.technician.name + ' · ' + job.transferDue + ' EGP'}"></strong>
                 <input type="hidden" name="amount" th:value="${job.transferDue}">
                 <input type="hidden" name="finalPayment" th:value="${job.paidDate != null}">
@@ -141,7 +208,7 @@
         </article>
     </section>
 
-    <section class="activity-panel table-panel" aria-label="All transactions">
+    <section id="transactions" class="activity-panel table-panel" aria-label="All transactions">
         <div class="card-head">
             <div>
                 <p class="eyebrow">Financial monitoring</p>
@@ -167,8 +234,8 @@
                     <td th:text="${request.earnedDate != null ? request.commission : '—'}"></td>
                     <td th:text="${request.earnedDate != null ? request.technicianNet : '—'}"></td>
                     <td><span th:text="${request.depositTransfer}"></span> <span th:text="${request.payoutOnHold ? 'Awaiting approval' : request.finalTransfer}"></span></td>
-                    <td th:text="${request.demoDepositReceipt ?: (request.depositOrderId ?: '—')}"></td>
-                    <td th:text="${request.paidDate != null and request.demoReceipt != null ? request.demoReceipt : (request.paymobOrderId ?: '—')}">—</td>
+                    <td th:text="${(request.depositOrderId ?: '—')}"></td>
+                    <td th:text="${(request.paymobOrderId ?: '—')}">—</td>
                 </tr>
                 </tbody>
             </table>
@@ -176,7 +243,7 @@
         <div class="empty-state" th:if="${allRequests == null or #lists.isEmpty(allRequests)}"><h3>No transactions yet</h3><p class="muted">Service requests will appear here automatically.</p></div>
     </section>
 
-    <section class="grid grid-2">
+    <section class="section-stack" aria-label="Feedback and conversations">
         <article id="reviews" class="activity-panel table-panel" aria-label="All reviews">
             <p class="eyebrow">Customer feedback</p>
             <h2>All reviews</h2>
@@ -198,7 +265,7 @@
             <p class="muted" th:if="${allReviews == null or #lists.isEmpty(allReviews)}">No reviews have been submitted.</p>
         </article>
 
-        <article class="activity-panel table-panel" aria-label="Recent website activity">
+        <article id="conversations" class="activity-panel table-panel" aria-label="Recent website activity">
             <p class="eyebrow">Visibility</p>
             <h2>All conversations</h2>
             <p class="muted">All customer and technician messages connected to requests.</p>
@@ -230,6 +297,14 @@
     </section>
     <section id="accounts" class="activity-panel table-panel">
         <h2>Accounts</h2>
+        <div class="action-card" th:each="profile : ${pendingProfiles}">
+            <strong th:text="|Pending technician profile · ${profile.user.name}|"></strong>
+            <p class="muted" th:text="|Name: ${profile.pendingName ?: profile.name} · Phone: ${profile.user.pendingPhone ?: profile.user.phone} · Skill: ${profile.pendingSkill ?: profile.skill}|"></p>
+            <p class="muted" th:text="${profile.pendingDescription != null ? profile.pendingDescription : 'No bio change'}"></p>
+            <form method="post" th:action="@{/admin/profile/{id}/approve(id=${profile.id})}">
+                <button class="btn" type="submit">Approve profile changes</button>
+            </form>
+        </div>
         <div class="table-wrap">
             <table>
                 <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Actions</th></tr></thead>

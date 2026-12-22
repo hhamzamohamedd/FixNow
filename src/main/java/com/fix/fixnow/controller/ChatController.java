@@ -40,6 +40,17 @@ public class ChatController {
         return chatService.sendMessage(currentUserId(session), receiverId, requestId, content, photos);
     }
 
+    @GetMapping("/notifications")
+    public List<com.fix.fixnow.repository.MessageRepo.Notice> notifications(HttpSession session) {
+        return chatService.notifications(currentUserId(session));
+    }
+
+    @PostMapping("/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markRead(@RequestParam Long job, @RequestParam Long through, HttpSession session) {
+        chatService.markRead(currentUserId(session), job, through);
+    }
+
     @GetMapping("/{requestId}")
     public org.springframework.http.ResponseEntity<List<MessageResponseDTO>> getChat(@PathVariable Long requestId, HttpSession session) {
         var conversation = chatService.getMessages(requestId, currentUserId(session));

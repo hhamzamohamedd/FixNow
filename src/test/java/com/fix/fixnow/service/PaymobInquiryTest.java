@@ -7,6 +7,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PaymobInquiryTest {
     @Test
+    void localCheckoutReturnsToOriginalTrustedHost() {
+        String lan = "http://192.168.1.3:8080/payment/paymob/callback";
+        var service = new PaymobService(RestClient.builder(), new ObjectMapper(), "https://example.org/api",
+                "test", "123", "456", lan, "test");
+        assertEquals(lan, service.browserReturnUrl("192.168.1.3"));
+        assertEquals(lan, service.browserReturnUrl("untrusted.example"));
+        assertEquals("http://localhost:8080/payment/paymob/callback", service.browserReturnUrl("localhost"));
+        assertEquals("http://127.0.0.1:8080/payment/paymob/callback", service.browserReturnUrl("127.0.0.1"));
+    }
+
+    @Test
     void identifiesFailedCheckoutStepWithoutExposingProviderBody() {
         var builder = RestClient.builder().requestInterceptor((request, bytes, execution) -> {
             String path = request.getURI().getPath();
@@ -25,7 +36,7 @@ class PaymobInquiryTest {
         job.beginBooking(25);
         job.setUser(new com.fix.fixnow.model.User());
         job.setPriceEgp(new java.math.BigDecimal("500.00"));
-        var error = assertThrows(PaymobService.CheckoutException.class, () -> service.createPaymentUrl(job, false));
+        var error = assertThrows(PaymobService.CheckoutException.class, () -> service.createPaymentUrl(job, false, "localhost"));
         assertTrue(error.getMessage().contains("payment key creation failed (HTTP 400)"));
         assertFalse(error.getMessage().contains("private"));
         assertNull(job.getPaymobOrderId());

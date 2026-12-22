@@ -9,7 +9,7 @@
 <body>
 <div th:replace="~{layout/topbar-core :: topbarCore('customer')}">
     <header class="site-topbar">
-        <a class="brand-lockup" href="#"><span class="brand-symbol">FN</span><span><strong>FixNow</strong><small>Fast home emergency services</small></span></a>
+        <a class="brand-lockup" href="#"><span class="brand-symbol"><img src="/images/fixnow.jpg" th:src="@{/images/fixnow.jpg}" alt="FixNow"></span><span><small>Fast home emergency services</small></span></a>
     </header>
 </div>
 
@@ -28,6 +28,7 @@
 
             <p class="muted" th:if="${alreadyReleased}">The payout was already released. This review updates the technician's rating only.</p>
             <form class="form-grid" th:if="${requestId != null}" th:action="@{/customer/review/new}" action="/customer/review/new" method="post">
+                <p class="form-message form-message-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></p>
                 <p class="form-message" th:if="${reviewMessage}" th:text="${reviewMessage}">
                     Review messages will appear here.
                 </p>
@@ -45,8 +46,8 @@
                 <p class="form-hint">Selected rating: <span data-rating-output>Not selected</span></p>
 
                 <div class="field">
-                    <label for="comment">Comment</label>
-                    <textarea id="comment" name="comment" placeholder="Tell us about timing, quality, communication, and trust." required></textarea>
+                    <label for="comment">Comment (optional)</label>
+                    <textarea id="comment" name="comment" maxlength="255" placeholder="Tell us about timing, quality, communication, and trust."></textarea>
                 </div>
 
                 <div class="button-row">

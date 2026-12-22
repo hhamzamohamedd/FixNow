@@ -29,6 +29,15 @@ public class ChatService {
         this.serviceRequestRepo = serviceRequestRepo;
     }
 
+    public List<MessageRepo.Notice> notifications(Long receiver) {
+        return messageRepo.notifications(receiver);
+    }
+
+    @Transactional
+    public void markRead(Long receiver, Long job, Long through) {
+        messageRepo.markRead(receiver, job, through);
+    }
+
     @Transactional
     public MessageResponseDTO sendMessage(Long senderId, Long receiverId, Long requestId, String content,
                                           List<org.springframework.web.multipart.MultipartFile> photos) {

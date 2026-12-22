@@ -17,6 +17,8 @@ document.querySelectorAll('.job-chat').forEach(chat => {
     try { seen = Number(localStorage.getItem(seenKey)); } catch {}
 
     function markSeen() {
+        chat.dataset.seen = String(latest);
+        if (latest) chat.dispatchEvent(new CustomEvent('chat-seen', {bubbles: true}));
         seen = latest;
         badge.hidden = true;
         try { localStorage.setItem(seenKey, String(seen)); } catch {}

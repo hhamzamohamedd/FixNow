@@ -43,7 +43,7 @@ public class RequestTimelineService {
         return switch (request.getStatus()) {
             case ServiceRequest.PAYMENT_DUE -> "Pay once to start matching. The technician receives their share after completion.";
             case ServiceRequest.DEPOSIT_DUE -> "Pay 50% to start technician matching.";
-            case ServiceRequest.PENDING -> "FixNow will match this request with an available technician who has the right skill.";
+            case ServiceRequest.PENDING -> "Your request is open to qualified technicians. The first to accept will take the job.";
             case ServiceRequest.ASSIGNED -> "The assigned technician needs to accept the job before work starts.";
             case ServiceRequest.ACCEPTED -> "The technician can mark this job complete after finishing the service.";
             case ServiceRequest.COMPLETED -> "PAID".equals(request.getPaymentStatus()) ? "You can now leave a review." : "Complete payment to continue using FixNow and review the technician's work.";

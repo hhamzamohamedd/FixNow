@@ -40,7 +40,8 @@
                 <p>Already confirmed on Paymob? Check the existing order before trying again. This will never charge your card.</p>
                 <button class="btn-secondary" type="submit">Check payment status</button>
             </form>
-            <form th:action="@{/customer/request/{id}/payment(id=${request.id})}" method="post">
+            <p th:if="${expired}" role="status">Checkout expired. Check the existing order first. If its status is unclear, contact support with the order number.</p>
+            <form th:unless="${expired}" th:action="@{/customer/request/{id}/payment(id=${request.id})}" method="post">
                 <div th:if="${cards and !resume}">
                     <label th:if="${saved}"><input type="checkbox" name="useCard" value="true" checked> Offer my saved card at Paymob</label>
                     <label><input type="checkbox" name="saveCard" value="true"> Save or replace my card for future payments</label>

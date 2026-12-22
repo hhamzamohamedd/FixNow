@@ -144,7 +144,7 @@ public class AdminManagementController {
         }
         String name = fields.getOrDefault("name", "").strip();
         String phone = fields.getOrDefault("phone", "").strip();
-        if (invalid(name, 100) || (!phone.isEmpty() && !phone.matches("^\\+?[0-9\\s().-]{7,20}$")))
+        if (invalid(name, 100) || (!phone.isEmpty() && !phone.matches("^\\+20[0-9]{10}$")))
             return "Check the name and phone number.";
         if (tech != null) {
             String skill = fields.getOrDefault("skill", "").strip();

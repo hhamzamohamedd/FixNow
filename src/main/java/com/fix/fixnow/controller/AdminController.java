@@ -23,6 +23,14 @@ import org.springframework.format.annotation.DateTimeFormat;
 import java.util.Comparator;
 import java.util.stream.Collectors;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.List;
+import com.fix.fixnow.dto.AnalyticsDay;
+import com.fix.fixnow.model.PageView;
+import com.fix.fixnow.repository.PageViewRepo;
 
 @Controller
 @RequestMapping("/admin")
@@ -35,6 +43,7 @@ public class AdminController {
     private final ReviewRepo reviewRepo;
     private final MessageRepo messageRepo;
     private final com.fix.fixnow.repository.ModerationRepo moderation;
+    private final PageViewRepo pageViewRepo;
 
     public AdminController(
             DispatchService dispatchService,
@@ -42,7 +51,7 @@ public class AdminController {
             TechnicianRepo technicianRepo,
             ServiceRequestRepo serviceRequestRepo,
             ReviewRepo reviewRepo,
-            MessageRepo messageRepo, com.fix.fixnow.repository.ModerationRepo moderation
+            MessageRepo messageRepo, com.fix.fixnow.repository.ModerationRepo moderation, PageViewRepo pageViewRepo
     ) {
         this.dispatchService = dispatchService;
         this.userRepo = userRepo;
@@ -51,6 +60,7 @@ public class AdminController {
         this.reviewRepo = reviewRepo;
         this.messageRepo = messageRepo;
         this.moderation = moderation;
+        this.pageViewRepo = pageViewRepo;
     }
 
     @GetMapping("/dashboard")
@@ -73,6 +83,10 @@ public class AdminController {
         model.addAttribute("profiles", technicianRepo.findAll().stream()
                 .filter(t -> t.getUser() != null)
                 .collect(Collectors.toMap(t -> t.getUser().getId(), t -> t)));
+        model.addAttribute("pendingProfiles", technicianRepo.findAll().stream()
+                .filter(t -> t.getUser() != null && (t.getPendingName() != null || t.getPendingSkill() != null
+                        || t.getPendingDescription() != null || t.getUser().getPendingName() != null
+                        || t.getUser().getPendingPhone() != null)).toList());
         model.addAttribute("techniciansCount", technicianRepo.count());
         model.addAttribute("requestsCount", serviceRequestRepo.count());
         model.addAttribute("reviewsCount", reviewRepo.count());
@@ -138,7 +152,61 @@ public class AdminController {
         model.addAttribute("availableTechnicians", dispatchService.getAvailableTechnicians());
         model.addAttribute("matchingTechniciansByRequestId", matchingTechniciansByRequestId);
         model.addAttribute("systemStatus", "Ready for dispatch");
+
+        addAnalytics(model, allRequests, allReviews);
         return "adminDashboard";
+    }
+
+    @PostMapping("/profile/{id}/approve")
+    @org.springframework.transaction.annotation.Transactional
+    public String approveProfile(@PathVariable Long id, RedirectAttributes flash) {
+        var tech = technicianRepo.findById(id).orElse(null);
+        if (tech == null || tech.getUser() == null) {
+            flash.addFlashAttribute("errorMessage", "Profile change no longer exists.");
+            return "redirect:/admin/dashboard";
+        }
+        var user = tech.getUser();
+        if (tech.getPendingName() != null) { tech.setName(tech.getPendingName()); user.setName(tech.getPendingName()); }
+        if (tech.getPendingSkill() != null) tech.setSkill(tech.getPendingSkill());
+        if (tech.getPendingDescription() != null) tech.setDescription(tech.getPendingDescription());
+        if (user.getPendingPhone() != null) user.setPhone(user.getPendingPhone());
+        tech.setPendingName(null); tech.setPendingSkill(null); tech.setPendingDescription(null);
+        user.setPendingName(null); user.setPendingPhone(null);
+        technicianRepo.save(tech); userRepo.save(user);
+        flash.addFlashAttribute("successMessage", "Technician profile changes approved.");
+        return "redirect:/admin/dashboard#accounts";
+    }
+
+    private void addAnalytics(Model model, List<ServiceRequest> requests, List<Review> reviews) {
+        ZoneId cairo = ZoneId.of("Africa/Cairo");
+        LocalDate today = LocalDate.now(cairo);
+        Instant todayStart = today.atStartOfDay(cairo).toInstant();
+        Instant monthStart = today.withDayOfMonth(1).atStartOfDay(cairo).toInstant();
+        List<PageView> monthViews = pageViewRepo.findByViewedAtGreaterThanEqualOrderByViewedAtDesc(monthStart);
+        model.addAttribute("viewsToday", pageViewRepo.countByViewedAtGreaterThanEqual(todayStart));
+        model.addAttribute("visitorsToday", pageViewRepo.countDistinctVisitorIdByViewedAtGreaterThanEqual(todayStart));
+        model.addAttribute("viewsThisMonth", monthViews.size());
+        model.addAttribute("visitorsThisMonth", monthViews.stream().map(PageView::getVisitorId).distinct().count());
+
+        long monthRequests = requests.stream().filter(r -> r.getId() != null).count();
+        long completed = requests.stream().filter(r -> ServiceRequest.COMPLETED.equals(r.getStatus())).count();
+        model.addAttribute("completedRequests", completed);
+        model.addAttribute("conversionRate", monthViews.isEmpty() ? 0 : Math.round(monthRequests * 1000.0 / monthViews.stream().map(PageView::getVisitorId).distinct().count()) / 10.0);
+        model.addAttribute("averageRating", reviews.isEmpty() ? 0 : Math.round(reviews.stream().mapToInt(Review::getRating).average().orElse(0) * 10) / 10.0);
+        model.addAttribute("topPages", monthViews.stream().collect(Collectors.groupingBy(PageView::getPath, Collectors.counting()))
+                .entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(5)
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a, LinkedHashMap::new)));
+
+        DateTimeFormatter label = DateTimeFormatter.ofPattern("EEE").withZone(cairo);
+        java.util.ArrayList<AnalyticsDay> daily = new java.util.ArrayList<>();
+        for (int offset = 6; offset >= 0; offset--) {
+            LocalDate day = today.minusDays(offset);
+            Instant start = day.atStartOfDay(cairo).toInstant();
+            Instant end = day.plusDays(1).atStartOfDay(cairo).toInstant();
+            var dayViews = monthViews.stream().filter(v -> !v.getViewedAt().isBefore(start) && v.getViewedAt().isBefore(end)).toList();
+            daily.add(new AnalyticsDay(label.format(start), dayViews.size(), dayViews.stream().map(PageView::getVisitorId).distinct().count()));
+        }
+        model.addAttribute("dailyAnalytics", daily);
     }
 
     @org.springframework.transaction.annotation.Transactional
@@ -169,12 +237,23 @@ public class AdminController {
     }
 
     @org.springframework.transaction.annotation.Transactional
-    @PostMapping("/manage/payout/{id}/approve")
-    public String approvePayout(@PathVariable Long id, RedirectAttributes flash) {
-        boolean approved = serviceRequestRepo.findLockedById(id)
-                .map(ServiceRequest::approveDemoPayout).orElse(false);
-        flash.addFlashAttribute("transferMessage", approved ? "Demo payout released for job #" + id
-                : "This job has no payout awaiting approval.");
+    @PostMapping("/request/{id}/payout-approve")
+    public String approvePayout(@PathVariable Long id,
+                                @RequestParam String deductionAmount,
+                                @RequestParam(required = false) BigDecimal customDeductionAmount,
+                                @RequestParam(required = false, defaultValue = "") String reason,
+                                RedirectAttributes flash) {
+        BigDecimal amount = null;
+        try {
+            amount = "custom".equalsIgnoreCase(deductionAmount) ? customDeductionAmount : new BigDecimal(deductionAmount);
+        } catch (NumberFormatException ignored) { }
+        final BigDecimal selectedAmount = amount;
+        boolean approved = selectedAmount != null && serviceRequestRepo.findLockedById(id)
+                .map(job -> job.approvePayout(selectedAmount, reason, "ADMIN-PAYOUT-" + id + "-" + System.currentTimeMillis()))
+                .orElse(false);
+        flash.addFlashAttribute(approved ? "successMessage" : "errorMessage",
+                approved ? "Payout approved and transfer recorded for job #" + id
+                        : "Payout approval failed. Choose 0, 20, 30, 50 EGP, or a valid custom amount; provide a reason when deducting.");
         return "redirect:/admin/dashboard#transfers";
     }
 

@@ -1,42 +1,41 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
-<header class="site-topbar" th:fragment="topbarCore(activePage)">
+<header class="site-topbar" th:fragment="topbarCore(activePage)"
+        th:classappend="${currentUserEmail != null} ? ' authenticated-topbar' : ''">
+    <script defer th:if="${currentUserRole == 'CUSTOMER' or currentUserRole == 'TECHNICIAN'}"
+            th:src="@{/js/chat-notifications.js}"
+            th:attr="data-feed=@{/api/chat/notifications},data-read=@{/api/chat/read},data-token=${_csrf.token},data-home=${currentUserRole == 'CUSTOMER' ? '/customer/dashboard' : '/technician/dashboard'}"></script>
     <script defer th:if="${currentUserRole == 'CUSTOMER' or currentUserRole == 'TECHNICIAN'}"
             th:src="@{/js/account-notices.js}" th:attr="data-url=@{/api/moderation/notices},data-login=@{/login}"></script>
     <a class="brand-lockup" th:href="@{/}" href="#">
-        <span class="brand-symbol" aria-hidden="true">FN</span>
-        <span>
-            <strong th:text="${applicationName} ?: 'FixNow'">FixNow</strong>
+        <span class="brand-symbol"><img src="/images/fixnow.jpg" th:src="@{/images/fixnow.jpg}" alt="FixNow"></span><span>
             <small>Fast home emergency services</small>
         </span>
     </a>
-
-    <button class="nav-toggle" type="button" data-nav-toggle aria-controls="primary-navigation" aria-expanded="false">
-        Menu
+    <button class="nav-toggle" th:if="${currentUserEmail != null}" type="button" data-nav-toggle aria-controls="primary-navigation" aria-expanded="false" aria-label="Open account menu">
+        <span aria-hidden="true" class="menu-dashes">☰</span><span class="sr-only">Account menu</span>
     </button>
 
-    <nav id="primary-navigation" class="site-nav" data-primary-nav aria-label="Primary navigation">
-        <a class="nav-link" th:href="@{/login}" href="/login" th:classappend="${activePage == 'login'} ? ' is-active' : ''">Login</a>
-        <a class="nav-link" th:href="@{/register}" href="/register" th:classappend="${activePage == 'register'} ? ' is-active' : ''">Register</a>
-        <a class="nav-link" th:href="@{/customer/dashboard}" href="/customer/dashboard" th:classappend="${activePage == 'customer'} ? ' is-active' : ''">Customer</a>
-        <a class="nav-link" th:href="@{/technician/dashboard}" href="/technician/dashboard" th:classappend="${activePage == 'technician'} ? ' is-active' : ''">Technician</a>
-        <a class="nav-link" th:href="@{/admin/dashboard}" href="/admin/dashboard" th:classappend="${activePage == 'admin'} ? ' is-active' : ''">Admin</a>
+    <div class="nav-backdrop" th:if="${currentUserEmail != null}" data-nav-backdrop aria-hidden="true"></div>
+    <nav id="primary-navigation" class="site-nav" data-primary-nav aria-label="Account menu">
+        <button class="drawer-close" type="button" data-nav-close aria-label="Close account menu">×</button>
+        <a class="nav-link" th:if="${currentUserRole == 'CUSTOMER' or currentUserRole == 'TECHNICIAN'}"
+           th:href="@{/profile}">Profile settings</a>
         <form th:if="${currentUserEmail != null}" th:action="@{/logout}" action="/logout" method="post">
             <button class="nav-link" type="submit">Logout</button>
         </form>
+        <div class="drawer-tools" th:if="${currentUserEmail != null}" aria-label="Display preferences">
+            <div class="segmented-control" aria-label="Language toggle">
+                <button type="button" data-lang-choice="en" aria-pressed="true">EN</button>
+                <button type="button" data-lang-choice="ar" aria-pressed="false">AR</button>
+            </div>
+            <div class="segmented-control" aria-label="Theme toggle">
+                <button type="button" data-theme-choice="light" aria-pressed="true">Light</button>
+                <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            </div>
+        </div>
     </nav>
-
-    <div class="topbar-tools" aria-label="Display preferences">
-        <div class="segmented-control" aria-label="Language toggle">
-            <button type="button" data-lang-choice="en" aria-pressed="true">EN</button>
-            <button type="button" data-lang-choice="ar" aria-pressed="false">AR</button>
-        </div>
-        <div class="segmented-control" aria-label="Theme toggle">
-            <button type="button" data-theme-choice="light" aria-pressed="true">Light</button>
-            <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
-        </div>
-    </div>
 </header>
 </body>
 </html>

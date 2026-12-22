@@ -15,6 +15,8 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // Require the final balance before any customer page can be used. The payment route
+        // itself remains accessible so the customer can settle the outstanding balance.
         registry.addInterceptor(paymentGateInterceptor).addPathPatterns("/customer/**");
     }
 

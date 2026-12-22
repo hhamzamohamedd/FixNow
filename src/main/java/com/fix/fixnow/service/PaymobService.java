@@ -11,7 +11,6 @@ import org.springframework.web.client.RestClientResponseException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
@@ -21,7 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 @Service
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "fixnow.payment.mode", havingValue = "paymob")
 public class PaymobService {
     private static final Logger log = LoggerFactory.getLogger(PaymobService.class);
     private final RestClient client;
@@ -138,7 +136,18 @@ public class PaymobService {
         return new Inquiry(txn.path("amount_cents").asText(), null);
     }
 
-    public String createPaymentUrl(ServiceRequest request, boolean useCard) {
+    String browserReturnUrl(String host) {
+        // Local development uses separate cookies for localhost, loopback and the LAN IP.
+        // Never copy an arbitrary Host header into a payment redirect.
+        var configured = java.net.URI.create(callbackUrl);
+        if ("http".equals(configured.getScheme()) && ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host))) {
+            return org.springframework.web.util.UriComponentsBuilder.fromUri(configured)
+                    .host(host).build(true).toUriString();
+        }
+        return callbackUrl;
+    }
+
+    public String createPaymentUrl(ServiceRequest request, boolean useCard, String browserHost) {
         if (hmacSecret.isBlank() || integrationId.isBlank() || (!supportsCards() && (apiKey.isBlank() || iframeId.isBlank()))) {
             throw new CheckoutException("Paymob configuration is incomplete. Contact the FixNow admin.", null);
         }
@@ -157,7 +166,7 @@ public class PaymobService {
                     "phone_number", safe(user.getPhone()), "email", safe(user.getEmail()),
                     "country", "EG", "city", "Cairo", "street", safe(request.getLocation()),
                     "building", "NA", "floor", "NA", "apartment", "NA"));
-            body.put("redirection_url", callbackUrl);
+            body.put("redirection_url", browserReturnUrl(browserHost));
             body.put("notification_url", callbackUrl);
             body.put("expiration", 3600);
             if (useCard && user.getCardToken() != null) body.put("card_tokens", List.of(user.getCardToken()));
@@ -201,7 +210,7 @@ public class PaymobService {
         keyBody.put("currency", "EGP");
         keyBody.put("integration_id", Long.parseLong(integrationId));
         keyBody.put("lock_order_when_paid", true);
-        keyBody.put("redirection_url", callbackUrl);
+        keyBody.put("redirection_url", browserReturnUrl(browserHost));
         String paymentToken = text(post("/acceptance/payment_keys", keyBody), "token");
         request.setPaymobOrderId(String.valueOf(Long.parseLong(text(order, "id"))));
 
@@ -246,7 +255,7 @@ public class PaymobService {
     }
 
     private String text(JsonNode node, String field) {
-        if (node == null || node.get(field) == null || node.get(field).asText().isBlank()) {
+        if (node == null || !node.hasNonNull(field) || node.get(field).asText().isBlank()) {
             throw new CheckoutException("Paymob returned an incomplete checkout response.", null);
         }
         return node.get(field).asText();
