@@ -257,18 +257,6 @@ public class AdminController {
         return "redirect:/admin/dashboard#transfers";
     }
 
-    @org.springframework.transaction.annotation.Transactional
-    @PostMapping("/request/{id}/transfer")
-    public String transfer(@PathVariable Long id, @RequestParam BigDecimal amount,
-                           @RequestParam String reference, @RequestParam boolean finalPayment,
-                           RedirectAttributes flash) {
-        boolean recorded = serviceRequestRepo.findLockedById(id)
-                .map(job -> job.recordTransfer(amount, reference.strip(), finalPayment)).orElse(false);
-        flash.addFlashAttribute("transferMessage", recorded ? "Transfer recorded for job #" + id
-                : "Transfer not recorded. Check the current amount and reference for job #" + id);
-        return "redirect:/admin/dashboard#transfers";
-    }
-
     @PostMapping("/request/{requestId}/assign/{technicianId}")
     public String assignTechnician(@PathVariable Long requestId, @PathVariable Long technicianId, RedirectAttributes redirectAttributes) {
         try {

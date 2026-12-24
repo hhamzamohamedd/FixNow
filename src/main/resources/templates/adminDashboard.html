@@ -154,8 +154,7 @@
     <section id="transfers" class="summary-panel section-stack">
         <h2>Technician payouts</h2>
         <p class="eyebrow" th:text="|${heldCount} awaiting approval|"></p>
-        <p class="muted">Ratings above 3 are transferred automatically. Ratings of 3 or below wait here for your approval; you may send all earnings or deduct 20 EGP, 30 EGP, 50 EGP, or a custom amount with a reason.</p>
-        <p role="status" th:if="${transferMessage}" th:text="${transferMessage}"></p>
+        <p class="muted">Ratings above 3 are approved automatically. Ratings of 3 or below wait here for your decision; you may approve all earnings or deduct 20 EGP, 30 EGP, 50 EGP, or a custom amount with a reason.</p>
         <th:block th:each="job : ${allRequests}">
             <article class="action-card" th:if="${job.payoutOnHold}" th:with="feedback=${payoutReviews[job.id]}">
                 <span class="status-badge status-alert" th:text="|Checkout rating · ${job.checkoutRating}/5|"></span>
@@ -173,18 +172,10 @@
                     </label>
                     <label>Custom deduction (EGP)<input type="number" name="customDeductionAmount" min="0" max="1000000" step="0.01" placeholder="Only used for Custom amount"></label>
                     <label>Reason <textarea name="reason" maxlength="500" placeholder="Required when deducting money"></textarea></label>
-                    <button class="btn" type="submit">Approve payout and transfer</button>
+                    <button class="btn" type="submit">Approve payout</button>
                 </form>
                 <div th:replace="~{layout/admin-actions :: warning(${job}, ${feedback != null ? feedback.rating : job.checkoutRating})}"></div>
             </article>
-            <form class="button-row" th:if="${job.transferDue.signum() > 0}" method="post"
-                  th:action="@{/admin/request/{id}/transfer(id=${job.id})}">
-                <strong th:text="${'#' + job.id + ' · ' + job.technician.name + ' · ' + job.transferDue + ' EGP'}"></strong>
-                <input type="hidden" name="amount" th:value="${job.transferDue}">
-                <input type="hidden" name="finalPayment" th:value="${job.paidDate != null}">
-                <label>Transfer reference <input required maxlength="100" name="reference"></label>
-                <button type="submit" class="btn-secondary">Record transfer</button>
-            </form>
         </th:block>
     </section>
     <section class="grid grid-3" aria-label="Admin management cards">
@@ -219,7 +210,7 @@
         </div>
         <div class="table-wrap" th:if="${allRequests != null and !#lists.isEmpty(allRequests)}">
             <table>
-                <thead><tr><th>ID</th><th>Actions</th><th>Customer</th><th>Service</th><th>Technician</th><th>Status</th><th>Amount</th><th>Payment</th><th>Commission</th><th>Technician net</th><th>Transfer refs.</th><th>Deposit ref.</th><th>Order ref.</th></tr></thead>
+                <thead><tr><th>ID</th><th>Actions</th><th>Customer</th><th>Service</th><th>Technician</th><th>Status</th><th>Amount</th><th>Payment</th><th>Commission</th><th>Technician net</th><th>Deposit ref.</th><th>Order ref.</th></tr></thead>
                 <tbody>
                 <tr th:each="request : ${allRequests}">
                     <td th:text="${'#' + request.id}">#1</td>
@@ -233,7 +224,6 @@
                     <td><span class="status-badge" th:classappend="${request.paymentStatus == 'PAID'} ? ' status-live' : ' status-alert'" th:text="${request.paymentLabel}">UNPAID</span></td>
                     <td th:text="${request.earnedDate != null ? request.commission : '—'}"></td>
                     <td th:text="${request.earnedDate != null ? request.technicianNet : '—'}"></td>
-                    <td><span th:text="${request.depositTransfer}"></span> <span th:text="${request.payoutOnHold ? 'Awaiting approval' : request.finalTransfer}"></span></td>
                     <td th:text="${(request.depositOrderId ?: '—')}"></td>
                     <td th:text="${(request.paymobOrderId ?: '—')}">—</td>
                 </tr>

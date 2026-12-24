@@ -193,14 +193,6 @@ public class ServiceRequest extends PhotoOwner {
                 .movePointLeft(2).setScale(2, java.math.RoundingMode.HALF_UP));
     }
 
-    public boolean recordTransfer(BigDecimal amount, String reference, boolean finalPayment) {
-        if (reference.isBlank() || reference.length() > 100 || amount.signum() <= 0
-                || !finalPayment || amount.compareTo(getTransferDue()) != 0
-                || reference.equals(depositTransfer)) return false;
-        finalTransfer = reference;
-        return true;
-    }
-
     public static final String PAYMENT_DUE = "PAYMENT_DUE";
     public static final String DEPOSIT_DUE = "DEPOSIT_DUE";
     public java.time.LocalDate getDepositDate() { return depositDate; }

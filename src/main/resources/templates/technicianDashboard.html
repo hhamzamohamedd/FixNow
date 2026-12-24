@@ -81,7 +81,7 @@
         </article>
         <article class="stat-card">
             <span class="metric-icon">EGP</span>
-            <div><strong th:text="${totalEarningsEgp} ?: '0'">0</strong><span>Received payouts (EGP)</span></div>
+            <div><strong id="technician-earnings" th:text="${totalEarningsEgp} ?: '0'">0</strong><span>Received payouts (EGP)</span></div>
         </article>
     </section>
 
@@ -179,6 +179,7 @@
 <script th:src="@{/js/fixnow-ui.js}" src="../static/js/fixnow-ui.js"></script>
 <script th:src="@{/js/photo-picker.js}"></script>
 <script th:src="@{/js/job-chat.js}"></script>
+<script th:src="@{/js/technician-payments.js}"></script>
 <script th:unless="${history}" th:src="@{/js/technician-queue.js}"></script>
 </body>
 </html>
