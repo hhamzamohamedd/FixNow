@@ -11,5 +11,6 @@ public interface UserRepo extends JpaRepository<User, Long> {
     Optional<User> findLockedById(Long id);
     Optional<User> findByEmail(String email);
     Optional<User> findByEmailAndPassword(String email, String password);
+    boolean existsByPhone(String phone);
     boolean existsByRole(Role role);
 }

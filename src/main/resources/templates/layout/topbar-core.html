@@ -8,6 +8,8 @@
             th:attr="data-feed=@{/api/chat/notifications},data-read=@{/api/chat/read},data-token=${_csrf.token},data-home=${currentUserRole == 'CUSTOMER' ? '/customer/dashboard' : '/technician/dashboard'}"></script>
     <script defer th:if="${currentUserRole == 'CUSTOMER' or currentUserRole == 'TECHNICIAN'}"
             th:src="@{/js/account-notices.js}" th:attr="data-url=@{/api/moderation/notices},data-login=@{/login}"></script>
+    <script defer th:if="${currentUserRole == 'TECHNICIAN'}"
+            th:src="@{/js/technician-request-notifications.js}"></script>
     <a class="brand-lockup" th:href="@{/}" href="#">
         <span class="brand-symbol"><img src="/images/fixnow.jpg" th:src="@{/images/fixnow.jpg}" alt="FixNow"></span><span>
             <small>Fast home emergency services</small>

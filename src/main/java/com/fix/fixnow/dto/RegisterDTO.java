@@ -19,12 +19,10 @@ public class RegisterDTO {
     private String email;
 
     @NotBlank
-    @Size(min = 6, max = 100)
     private String password;
 
     @NotBlank
-    @Pattern(regexp = "^\\+?[0-9\\s().-]{7,20}$")
-    @Size(max = 20)
+    @Pattern(regexp = "^01[0-9]{9}$", message = "Phone number must contain 11 digits and start with 01.")
     private String phone;
 
     @NotNull

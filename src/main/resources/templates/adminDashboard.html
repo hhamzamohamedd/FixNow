@@ -297,10 +297,11 @@
         </div>
         <div class="table-wrap">
             <table>
-                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Actions</th></tr></thead>
                 <tbody><tr th:each="account : ${accounts}">
                     <td th:text="${account.name}"></td>
                     <td th:text="${account.email}"></td>
+                    <td th:text="${account.phone ?: 'Not provided'}"></td>
                     <td th:text="${account.role}"></td>
                     <td th:if="${account.role.name() == 'ADMIN'}">Protected</td>
                     <td th:unless="${account.role.name() == 'ADMIN'}"><div class="button-row">

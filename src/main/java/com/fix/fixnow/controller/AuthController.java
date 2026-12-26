@@ -61,7 +61,7 @@ public class AuthController {
             RedirectAttributes redirectAttributes
     ) {
         Role requestedRole = publicRegistrationRole(role);
-        if (isBlank(name) || isBlank(email) || isBlank(phone) || !phone.trim().matches("^\\+20[0-9]{10}$") || isBlank(password) || requestedRole == null) {
+        if (isBlank(name) || isBlank(email) || isBlank(phone) || !phone.trim().matches("^01[0-9]{9}$") || isBlank(password) || requestedRole == null) {
             redirectAttributes.addFlashAttribute("errorMessage", "Please complete all registration fields correctly.");
             return "redirect:/register?error";
         }

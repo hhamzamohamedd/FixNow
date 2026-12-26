@@ -1822,3 +1822,21 @@ tr:last-child td {
 .chat-notices span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft); }
 .chat-notices small { color: var(--brand-strong); font-weight: 700; }
 .chat-notices button { width: 44px; height: 44px; background: none; border: none; font-size: 1.4rem; color: var(--ink); cursor: pointer; }
+ .request-notices {
+    position: fixed;
+    inset-block-end: 16px;
+    inset-inline-end: 16px;
+    z-index: 149;
+    width: min(380px, calc(100vw - 32px));
+    display: grid;
+    gap: 10px;
+ }
+ .request-notice {
+    padding: 15px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-inline-start: 5px solid var(--brand);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-md);
+ }
+ .request-notice p { margin: 6px 0 12px; color: var(--ink-soft); }

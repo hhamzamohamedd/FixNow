@@ -42,6 +42,10 @@
     function show(notice) {
         const job = String(notice.job);
         const chat = findChat(job);
+        if (chat?.open) {
+            remove(job);
+            return;
+        }
         if (Number(chat?.dataset.seen) >= notice.id) {
             acknowledge(chat);
             return;

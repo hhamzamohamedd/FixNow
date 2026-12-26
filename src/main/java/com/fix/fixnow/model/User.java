@@ -64,8 +64,8 @@ public class User {
     @JsonIgnore
     private String password;
 
-    @Pattern(regexp = "^\\+20[0-9]{10}$", message = "Use +20 followed by 10 digits.")
-    @Size(max = 13)
+    @Pattern(regexp = "^01[0-9]{9}$", message = "Phone number must contain 11 digits and start with 01.")
+    @Column(unique = true)
     private String phone;
 
     @JsonIgnore private String pendingName;

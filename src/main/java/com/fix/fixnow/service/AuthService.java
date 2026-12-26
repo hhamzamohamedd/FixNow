@@ -43,6 +43,9 @@ public class AuthService {
         if (userRepo.findByEmail(user.getEmail()).isPresent()) {     //find el email mawgod wala la
             throw new BadRequestException("Email already exists");
         }
+        if (userRepo.existsByPhone(user.getPhone())) {
+            throw new BadRequestException("Phone number already exists");
+        }
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         User savedUser = userRepo.save(user);
         ensureTechnicianProfile(savedUser, technicianSkill, technicianDescription);
