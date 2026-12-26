@@ -9,7 +9,7 @@
 <body>
 <div th:replace="~{layout/topbar-core :: topbarCore('register')}">
     <header class="site-topbar">
-        <a class="brand-lockup" href="#"><span class="brand-symbol">FN</span><span><strong>FixNow</strong><small>Fast home emergency services</small></span></a>
+        <a class="brand-lockup" href="#"><span class="brand-symbol"><img src="/images/fixnow.jpg" th:src="@{/images/fixnow.jpg}" alt="FixNow"></span><span><small>Fast home emergency services</small></span></a>
     </header>
 </div>
 
@@ -148,7 +148,7 @@
                         <input type="radio" name="skill" value="General Maintenance">
                         <span class="service-icon is-soft">GM</span>
                         <strong>General Maintenance</strong>
-                        <span class="muted">Mixed home repair support.</span>
+                        <span class="muted">Accept requests from any service category.</span>
                     </label>
                 </div>
             </fieldset>

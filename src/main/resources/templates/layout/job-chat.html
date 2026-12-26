@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="chat(job, customer)">
+    <details class="job-chat" th:if="${job != null and (job.status == 'ACCEPTED' or job.status == 'COMPLETED') and job.technician != null and job.technician.user != null}"
+             th:with="partner=${customer ? job.technician.user : job.user}"
+             th:attr="data-job=${job.id},data-peer=${partner.id},data-open=${job.status == 'ACCEPTED'},data-history=@{/api/chat/{id}(id=${job.id})},data-send=@{/api/chat/send}">
+        <summary>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M21 11a9 9 0 0 1-13 8l-5 2 1-6a9 9 0 1 1 17-4Z"/><path d="M8 10h8m-8 4h5"/>
+            </svg>
+            <span th:text="${job.status == 'COMPLETED' ? 'Chat history' : (customer ? 'Chat with technician' : 'Chat with customer')}"></span>
+            <small class="job-chat-new" hidden>New message</small>
+        </summary>
+        <div class="job-chat-body" th:attr="data-photo-base=@{/api/photos/message/}">
+            <strong th:text="|${partner.name} · Request #${job.id}|"></strong>
+            <p class="job-chat-hint">Discuss the service here. FixNow admins can review messages.</p>
+            <div class="job-chat-log" role="log" aria-label="Job messages" tabindex="0"></div>
+            <p class="job-chat-status" role="status"></p>
+            <form th:if="${job.status == 'ACCEPTED'}" th:attr="data-token=${_csrf.token}">
+                <div th:replace="~{layout/photos :: picker}"></div>
+                <textarea rows="2" maxlength="500" aria-label="Message"
+                          th:placeholder="${customer ? 'Describe the problem in detail…' : 'Ask about the problem…'}"></textarea>
+                <button type="submit" class="btn-secondary">Send</button>
+            </form>
+        </div>
+    </details>
+</th:block>
+</body>
+</html>

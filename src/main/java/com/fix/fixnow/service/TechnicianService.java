@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
+import java.math.BigDecimal;
 
 @Service
 public class TechnicianService {
@@ -27,18 +28,20 @@ public class TechnicianService {
     }
 
     public List<ServiceRequest> getAvailableRequests() {
-        return serviceRequestRepo.findByStatusAndTechnicianIsNull(ServiceRequest.PENDING);
+        return serviceRequestRepo.findByStatusAndTechnicianIsNull(ServiceRequest.PENDING).stream()
+                .filter(job -> !job.getUser().isSuspended())
+                .sorted(java.util.Comparator.comparing(ServiceRequest::getId).reversed()).toList();
     }
 
     public List<ServiceRequest> getAvailableRequestsForTechnician(Long technicianId) {
         Technician technician = technicianRepo.findById(technicianId)
                 .orElseThrow(() -> new RuntimeException("Technician profile not found"));
 
-        if (!technician.isAvailable()) {
+        if (!technician.isAvailable() || technician.getUser().isSuspended()) {
             return List.of();
         }
 
-        return serviceRequestRepo.findByStatusAndTechnicianIsNull(ServiceRequest.PENDING).stream()
+        return getAvailableRequests().stream()
                 .filter(request -> technicianMatchingService.matchesCategory(technician, request.getCategory()))
                 .toList();
     }
@@ -49,12 +52,14 @@ public class TechnicianService {
 
     @Transactional
     public ServiceRequest acceptRequest(Long requestId, Long technicianId) {
-        ServiceRequest request = serviceRequestRepo.findById(requestId)
+        ServiceRequest request = serviceRequestRepo.findLockedById(requestId)
                 .orElseThrow(() -> new RuntimeException("Sorry your order is currently unavailable, please wait"));
 
-        Technician technician = technicianRepo.findById(technicianId)
+        Technician technician = technicianRepo.findLockedById(technicianId)
                 .orElseThrow(() -> new RuntimeException("Technicians are currently busy"));
 
+        if (request.getUser().isSuspended() || technician.getUser().isSuspended())
+            throw new IllegalStateException("Account suspended");
         if (ServiceRequest.ASSIGNED.equals(request.getStatus())) {
             if (request.getTechnician() == null ||
                     !request.getTechnician().getId().equals(technicianId)) {
@@ -88,7 +93,7 @@ public class TechnicianService {
 
     @Transactional
     public ServiceRequest completeRequest(Long requestId, Long technicianId) {
-        ServiceRequest request = serviceRequestRepo.findById(requestId)
+        ServiceRequest request = serviceRequestRepo.findLockedById(requestId)
                 .orElseThrow(() -> new RuntimeException("Sorry your order is currently unavailable, please wait"));
 
         if (!request.getStatus().equals(ServiceRequest.ACCEPTED)) {
@@ -101,7 +106,7 @@ public class TechnicianService {
         }
 
         request.getTechnician().setAvailable(true);
-        request.setStatus(ServiceRequest.COMPLETED);
+        request.complete();
         return serviceRequestRepo.save(request);
     }
 
@@ -111,7 +116,7 @@ public class TechnicianService {
 
     @Transactional
     public Technician updateAvailability(Long technicianId, boolean available) {
-        Technician technician = technicianRepo.findById(technicianId)
+        Technician technician = technicianRepo.findLockedById(technicianId)
                 .orElseThrow(() -> new RuntimeException("Technician profile not found"));
 
         if (available && hasActiveAssignedJobs(technicianId)) {
@@ -126,5 +131,24 @@ public class TechnicianService {
         return serviceRequestRepo.findByTechnician_Id(technicianId).stream()
                 .anyMatch(request -> ServiceRequest.ASSIGNED.equals(request.getStatus()) ||
                         ServiceRequest.ACCEPTED.equals(request.getStatus()));
+    }
+
+    @Transactional
+    public boolean acknowledgeWarning(Long requestId, Long technicianId) {
+        ServiceRequest job = serviceRequestRepo.findLockedById(requestId).orElse(null);
+        if (job == null || job.getWarning() == null || job.getTechnician() == null
+                || !job.getTechnician().getId().equals(technicianId)) return false;
+        job.getWarning().acknowledge();
+        return true;
+    }
+
+    public BigDecimal getTotalEarnings(Long technicianId) {
+        return serviceRequestRepo.findByTechnician_Id(technicianId).stream()
+                .filter(request -> ServiceRequest.COMPLETED.equals(request.getStatus()))
+                .filter(request -> "PAID".equals(request.getPaymentStatus()))
+                .filter(request -> request.getFinalTransfer() != null)
+                .map(ServiceRequest::getTechnicianNet)
+                .filter(java.util.Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

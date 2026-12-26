@@ -52,6 +52,7 @@ public class AuthService {
 
     public Optional<User> login(String email, String password) {
         return userRepo.findByEmail(email)
+                .filter(user -> !user.isSuspended())
                 .filter(user -> passwordEncoder.matches(password, user.getPassword()));
     }
 

@@ -9,11 +9,13 @@
 <body>
 <div th:replace="~{layout/topbar-core :: topbarCore('customer')}">
     <header class="site-topbar">
-        <a class="brand-lockup" href="#"><span class="brand-symbol">FN</span><span><strong>FixNow</strong><small>Fast home emergency services</small></span></a>
+        <a class="brand-lockup" href="#"><span class="brand-symbol"><img src="/images/fixnow.jpg" th:src="@{/images/fixnow.jpg}" alt="FixNow"></span><span><small>Fast home emergency services</small></span></a>
     </header>
 </div>
 
-<main class="page-shell section-stack">
+<main class="page-shell section-stack" th:attr="data-status-url=@{/api/customer/request-statuses},data-request-id=${requestId},data-request-status=${requestStatus}">
+    <p class="form-message form-message-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}">Error</p>
+    <p class="form-message form-message-success" role="status" th:if="${successMessage}" th:text="${successMessage}">Success</p>
     <div th:replace="~{layout/nav-bridge :: navBridge('Track Request', 'Request information is neutral until controller data is available.', 'Request details')}">
         <section class="page-bridge">
             <h1>Track Request</h1>
@@ -25,6 +27,7 @@
             <p class="eyebrow">Current request</p>
             <h1 th:text="${requestTitle} ?: 'Request not selected'">Request not selected</h1>
             <p class="lead" th:text="${requestDescription} ?: 'No description provided'">No description provided</p>
+            <div th:replace="~{layout/photos :: gallery(${request}, 'request')}"></div>
         </div>
         <span class="status-badge status-waiting" th:text="${requestStatus} ?: 'Pending'">Pending</span>
     </section>
@@ -74,6 +77,8 @@
                 <div><dt>Category</dt><dd th:text="${requestCategory} ?: 'Pending'">Pending</dd></div>
                 <div><dt>Urgency</dt><dd><span class="status-badge status-waiting" th:text="${requestUrgency} ?: 'Pending'">Pending</span></dd></div>
                 <div><dt>Location</dt><dd th:text="${requestLocation} ?: 'No location provided'">No location provided</dd></div>
+                <div><dt>Price</dt><dd><strong th:text="${requestPriceEgp} + ' EGP'">500.00 EGP</strong></dd></div>
+                <div><dt>Payment</dt><dd th:text="${request.paymentLabel}">UNPAID</dd></div>
             </dl>
         </article>
 
@@ -84,16 +89,23 @@
                 Create a request first, then this page can display status and assignment data.
             </p>
             <div class="button-row">
+                <form th:if="${request.payable}" th:action="@{/customer/request/{id}/payment(id=${requestId})}" method="get">
+                    <button class="btn" type="submit">Pay <span th:text="${due} + ' EGP'">500.00 EGP</span></button>
+                </form>
                 <a class="btn" th:href="@{/customer/request/new}" href="/customer/request/new">Create request</a>
                 <a class="btn-secondary" th:href="@{/customer/dashboard}" href="/customer/dashboard">Back to dashboard</a>
             </div>
         </article>
     </section>
+    <div th:replace="~{layout/job-chat :: chat(${request}, true)}"></div>
 </main>
 
 <div th:replace="~{layout/base-footer :: baseFooter}">
     <footer class="site-footer"><p>FixNow Spring Boot MVC view layer.</p></footer>
 </div>
 <script th:src="@{/js/fixnow-ui.js}" src="../static/js/fixnow-ui.js"></script>
+<script th:src="@{/js/photo-picker.js}"></script>
+<script th:src="@{/js/job-chat.js}"></script>
+<script th:src="@{/js/customer-requests.js}"></script>
 </body>
 </html>

@@ -1,6 +1,8 @@
 package com.fix.fixnow.controller;
 
 import com.fix.fixnow.model.ServiceRequest;
+import com.fix.fixnow.model.User;
+import com.fix.fixnow.repository.UserRepo;
 import com.fix.fixnow.security.SessionAuthConstants;
 import com.fix.fixnow.service.CustomerService;
 import com.fix.fixnow.service.GeminiAssistantService;
@@ -24,6 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 @RestController
 @RequestMapping("/api/customer/assistant")
@@ -34,10 +37,12 @@ public class CustomerAssistantController {
 
     private final CustomerService customerService;
     private final GeminiAssistantService assistantService;
+    private final UserRepo userRepo;
 
-    public CustomerAssistantController(CustomerService customerService, GeminiAssistantService assistantService) {
+    public CustomerAssistantController(CustomerService customerService, GeminiAssistantService assistantService, UserRepo userRepo) {
         this.customerService = customerService;
         this.assistantService = assistantService;
+        this.userRepo = userRepo;
     }
 
     @PostMapping("/chat")
@@ -75,6 +80,21 @@ public class CustomerAssistantController {
         return new ChatResponse(reply);
     }
 
+    @PostMapping("/request")
+    public RequestCreatedResponse createRequest(@Valid @RequestBody AssistantRequest request, HttpSession session) {
+        Long userId = Objects.requireNonNull(currentUserId(session));
+        User user = userRepo.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Session expired"));
+        ServiceRequest serviceRequest = new ServiceRequest();
+        serviceRequest.setDescription(request.description().trim());
+        serviceRequest.setCategory(request.category().trim());
+        serviceRequest.setLocation(request.location().trim());
+        serviceRequest.setUrgency(request.urgency().trim());
+        serviceRequest.setUser(user);
+        ServiceRequest saved = customerService.createRequest(serviceRequest);
+        return new RequestCreatedResponse(saved.getId(), saved.getStatus());
+    }
+
     @ExceptionHandler(AiAssistantUnavailableException.class)
     public ResponseEntity<ChatError> handleAssistantUnavailable(AiAssistantUnavailableException ex) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ChatError(ex.getMessage()));
@@ -107,6 +127,17 @@ public class CustomerAssistantController {
     }
 
     public record ChatError(String error) {
+    }
+
+    public record AssistantRequest(
+            @NotBlank @Size(max = 255) String description,
+            @NotBlank @Size(max = 255) String category,
+            @NotBlank @Size(max = 255) String location,
+            @NotBlank @Size(max = 255) String urgency
+    ) {
+    }
+
+    public record RequestCreatedResponse(Long requestId, String status) {
     }
 
     private record Conversation(Long userId, List<ChatTurn> turns) {

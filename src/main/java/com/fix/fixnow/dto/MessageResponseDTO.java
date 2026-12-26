@@ -10,11 +10,15 @@ public class MessageResponseDTO {
     private String receiverName;
     private String content;
     private Long timestamp;
+    private int photoCount;
+
+    public int getPhotoCount() { return photoCount; }
 
     public MessageResponseDTO() {
     }
 
-    public MessageResponseDTO(Long id, Long requestId, Long senderId, String senderName, Long receiverId, String receiverName, String content, Long timestamp) {
+    public MessageResponseDTO(Long id, Long requestId, Long senderId, String senderName, Long receiverId, String receiverName, String content, Long timestamp, int photoCount) {
+        this.photoCount = photoCount;
         this.id = id;
         this.requestId = requestId;
         this.senderId = senderId;

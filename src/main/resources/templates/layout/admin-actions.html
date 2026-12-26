@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="actions(kind, item)" class="record-actions">
+    <button type="button" class="btn-secondary" onclick="this.nextElementSibling.showModal()">Edit</button>
+    <dialog class="record-dialog">
+        <form method="post" th:action="@{/admin/manage/{kind}/{id}(kind=${kind},id=${item.id})}" class="section-stack">
+            <h2 th:text="|${'Edit ' + kind} #${item.id}|"></h2>
+            <th:block th:if="${kind == 'request'}">
+                <label>Description<textarea name="description" required maxlength="255" th:text="${item.description}"></textarea></label>
+                <label>Location<input name="location" required maxlength="255" th:value="${item.location}"></label>
+                <th:block th:if="${item.quoteEditable}">
+                    <label>Service<select name="category">
+                        <option th:each="c : ${ {'PLUMBING','ELECTRICITY','AC_REPAIR','LOCKSMITH','APPLIANCE'} }"
+                                th:value="${c}" th:text="${c}" th:selected="${c == item.category}"></option>
+                    </select></label>
+                    <label>Urgency<select name="urgency">
+                        <option th:each="u : ${ {'NORMAL','URGENT','EMERGENCY'} }"
+                                th:value="${u}" th:text="${u}" th:selected="${u == item.urgency}"></option>
+                    </select></label>
+                    <p>Changing service or urgency recalculates the quote.</p>
+                </th:block>
+                <p th:unless="${item.quoteEditable}">Service and urgency are locked once checkout starts.</p>
+            </th:block>
+            <th:block th:if="${kind == 'review'}">
+                <label>Stars<input type="number" min="1" max="5" name="rating" required th:value="${item.rating}"></label>
+                <label>Comment<textarea name="comment" maxlength="255" required th:text="${item.comment}"></textarea></label>
+            </th:block>
+            <label th:if="${kind == 'message'}">Message<textarea name="content" maxlength="500" required th:text="${item.content}"></textarea></label>
+            <label th:if="${kind == 'message'}">Reason for edit<input name="reason" maxlength="500" required></label>
+            <th:block th:if="${kind == 'account'}">
+                <label>Name<input name="name" required maxlength="100" th:value="${item.name}"></label>
+                <label>Phone<input name="phone" maxlength="20" th:value="${item.phone}"></label>
+                <label th:if="${profiles[item.id] != null}">Skill<input name="skill" required maxlength="100" th:value="${profiles[item.id].skill}"></label>
+            </th:block>
+            <div class="button-row">
+                <button class="btn" name="action" value="edit">Save changes</button>
+                <button class="btn-secondary" type="button" onclick="this.closest('dialog').close()">Cancel</button>
+            </div>
+        </form>
+    </dialog>
+    <button class="btn-secondary danger" type="button" onclick="this.nextElementSibling.showModal()">Delete</button>
+    <dialog class="record-dialog">
+        <form method="post" th:action="@{/admin/manage/{kind}/{id}(kind=${kind},id=${item.id})}" class="section-stack">
+            <h2 th:text="|Delete ${kind} #${item.id}?|"></h2>
+            <label th:if="${kind == 'message'}">Reason for removal<input name="reason" maxlength="500" required></label>
+            <p th:if="${kind == 'request'}">This removes the messages, reviews, earnings and transfer records for this job. It cannot cancel a Paymob checkout or refund payments.</p>
+            <p th:if="${kind == 'account'}" th:text="|This removes access for ${item.email}. Delete linked activity first.|"></p>
+            <label><input type="checkbox" name="confirm" value="yes" required> I understand this is permanent.</label>
+            <div class="button-row">
+                <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()">Cancel</button>
+                <button class="btn-secondary danger" name="action" value="delete">Delete permanently</button>
+            </div>
+        </form>
+    </dialog>
+</div>
+<div th:fragment="warning(job, rating)" th:if="${job != null and job.technician != null and job.status == 'COMPLETED'}">
+    <th:block th:if="${job.warning != null or (rating != null and rating >= 1 and rating <= 3)}">
+        <button type="button" class="btn-secondary" onclick="this.nextElementSibling.showModal()"
+                th:text="${job.warning == null ? 'Send warning' : (job.warning.acknowledgedAt == null ? 'Warning sent' : 'Warning acknowledged')}"></button>
+        <dialog class="record-dialog">
+            <h2 th:text="|Private warning · Job #${job.id}|"></h2>
+            <p th:text="|${job.technician.name} · ${job.category} · ${job.warning != null ? job.warning.rating : rating}/5 stars|"></p>
+            <form class="section-stack" th:if="${job.warning == null}" method="post"
+                  th:action="@{/admin/manage/request/{id}/warning(id=${job.id})}">
+                <label>Message to technician
+                    <textarea name="message" rows="5" maxlength="500" required placeholder="Explain what went wrong and what should improve next time."></textarea>
+                </label>
+                <p class="muted">This sends one private notice to the technician dashboard. It does not change the payout.</p>
+                <div class="button-row">
+                    <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()">Cancel</button>
+                    <button type="submit" class="btn">Send warning</button>
+                </div>
+            </form>
+            <div th:if="${job.warning != null}">
+                <p class="warning-text" th:text="${job.warning.message}"></p>
+                <p th:text="|Sent ${#temporals.format(job.warning.sentAt, 'dd MMM yyyy, HH:mm')}|"></p>
+                <p th:if="${job.warning.acknowledgedAt != null}"
+                   th:text="|Acknowledged ${#temporals.format(job.warning.acknowledgedAt, 'dd MMM yyyy, HH:mm')}|"></p>
+                <button type="button" class="btn-secondary" onclick="this.closest('dialog').close()">Close</button>
+            </div>
+        </dialog>
+    </th:block>
+</div>
+</body>
+</html>

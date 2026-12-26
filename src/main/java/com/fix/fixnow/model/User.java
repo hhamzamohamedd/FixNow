@@ -12,6 +12,38 @@ import java.util.List;
 @Entity
 @Table(name = "users")
 public class User {
+    private Boolean suspended;
+    private Long sessionVersion;
+
+    public boolean isSuspended() { return Boolean.TRUE.equals(suspended); }
+    @JsonIgnore
+    public long getSessionVersion() { return sessionVersion == null ? 0 : sessionVersion; }
+
+    public void setSuspended(boolean value) {
+        if (role == Role.ADMIN) throw new IllegalStateException("Admin accounts are protected");
+        if (value && !isSuspended()) sessionVersion = getSessionVersion() + 1;
+        suspended = value;
+    }
+
+    @JsonIgnore
+    private String cardToken;
+
+    @JsonIgnore
+    private String saveCardOrder;
+
+    @JsonIgnore
+    public String getCardToken() { return cardToken; }
+    public void cancelCardSave(String order) {
+        if (order != null && order.equals(saveCardOrder)) saveCardOrder = null;
+    }
+    public void requestCardSave(String order) { saveCardOrder = order; }
+    public boolean saveCard(String order, String token) {
+        if (order == null || !order.equals(saveCardOrder)) return false;
+        cardToken = token;
+        saveCardOrder = null;
+        return true;
+    }
+    public void forgetCard() { cardToken = null; saveCardOrder = null; }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -32,9 +64,12 @@ public class User {
     @JsonIgnore
     private String password;
 
-    @Pattern(regexp = "^\\+?[0-9\\s().-]{7,20}$")
-    @Size(max = 20)
+    @Pattern(regexp = "^\\+20[0-9]{10}$", message = "Use +20 followed by 10 digits.")
+    @Size(max = 13)
     private String phone;
+
+    @JsonIgnore private String pendingName;
+    @JsonIgnore private String pendingPhone;
 
     @NotNull
     @Enumerated(EnumType.STRING)
@@ -70,6 +105,10 @@ public class User {
 
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
+    public String getPendingName() { return pendingName; }
+    public void setPendingName(String pendingName) { this.pendingName = pendingName; }
+    public String getPendingPhone() { return pendingPhone; }
+    public void setPendingPhone(String pendingPhone) { this.pendingPhone = pendingPhone; }
 
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }

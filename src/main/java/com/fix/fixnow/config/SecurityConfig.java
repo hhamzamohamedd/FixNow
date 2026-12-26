@@ -17,6 +17,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 public class SecurityConfig {
 
+
     private final SessionAuthenticationFilter sessionAuthenticationFilter;
 
     public SecurityConfig(SessionAuthenticationFilter sessionAuthenticationFilter) {
@@ -32,16 +33,22 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http
-                // CSRF is disabled for the local stable-demo flow because the app uses
-                // simple server-rendered forms and API smoke tests without CSRF tokens.
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf.requireCsrfProtectionMatcher(request ->
+                        "POST".equals(request.getMethod()) && (request.getRequestURI().startsWith(request.getContextPath() + "/admin/manage/")
+                                || request.getRequestURI().equals(request.getContextPath() + "/api/chat/read")
+                                || request.getRequestURI().startsWith(request.getContextPath() + "/technician/warnings/")
+                                || (request.getContentType() != null && request.getContentType().toLowerCase(java.util.Locale.ROOT).startsWith("multipart/")
+                                    && request.getRequestURI().substring(request.getContextPath().length())
+                                        .matches("/(api/chat/send|customer/request/new)/?"))
+                                || (request.getRequestURI().substring(request.getContextPath().length())
+                                    .matches("/customer/request/[0-9]+/payment/?")))))
                 .headers(h -> h.frameOptions(f -> f.sameOrigin()))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
 
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/", "/login", "/register", "/access-denied", "/error",
-                                "/css/**", "/js/**", "/h2-console/**"
+                                "/css/**", "/js/**", "/images/fixnow.jpg", "/h2-console/**", "/payment/paymob/callback"
                         ).permitAll()
 
                         .requestMatchers(HttpMethod.POST, "/login", "/register", "/api/auth/register", "/api/auth/login").permitAll()

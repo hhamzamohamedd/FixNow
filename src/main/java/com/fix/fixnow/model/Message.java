@@ -4,15 +4,19 @@ import jakarta.persistence.*;
 
 @Entity
 @Table(name = "messages")
-public class Message {
+public class Message extends PhotoOwner {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(length = 500)
     private String content;
 
     private Long timestamp;
+
+    // Existing messages have NULL and should not generate retroactive alerts.
+    private Boolean unread = true;
 
     @ManyToOne
     @JoinColumn(name = "sender_id")
@@ -42,6 +46,11 @@ public class Message {
 
     public Long getTimestamp() {
         return timestamp;
+    }
+
+    public java.time.LocalDateTime getSentAt() {
+        return timestamp == null ? null : java.time.LocalDateTime.ofInstant(
+                java.time.Instant.ofEpochMilli(timestamp), java.time.ZoneId.of("Africa/Cairo"));
     }
 
     public void setTimestamp(Long timestamp) {

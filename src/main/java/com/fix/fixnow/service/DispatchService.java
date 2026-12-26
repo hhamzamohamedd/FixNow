@@ -31,7 +31,7 @@ public class DispatchService {
 
     @Transactional
     public ServiceRequest assignTechnician(Long requestId, Long technicianId) {
-        ServiceRequest request = serviceRequestRepo.findById(requestId)
+        ServiceRequest request = serviceRequestRepo.findLockedById(requestId)
                 .orElseThrow(() -> new RuntimeException("Sorry your order is currently unavailable, please wait"));
 
         // ← status check
@@ -43,10 +43,10 @@ public class DispatchService {
             throw new RuntimeException("This request is already assigned to a technician");
         }
 
-        Technician technician = technicianRepo.findById(technicianId)
+        Technician technician = technicianRepo.findLockedById(technicianId)
                 .orElseThrow(() -> new RuntimeException("Technicians are currently busy"));
 
-        if (!technician.isAvailable()) {
+        if (!technician.isAvailable() || technician.getUser().isSuspended() || request.getUser().isSuspended()) {
             throw new RuntimeException("Technician is not available");
         }
 
@@ -69,6 +69,7 @@ public class DispatchService {
     }
 
     public List<ServiceRequest> getPendingRequests() {
-        return serviceRequestRepo.findByStatusAndTechnicianIsNull(ServiceRequest.PENDING);
+        return serviceRequestRepo.findByStatusAndTechnicianIsNull(ServiceRequest.PENDING).stream()
+                .filter(job -> !job.getUser().isSuspended()).toList();
     }
 }

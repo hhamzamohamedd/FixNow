@@ -14,6 +14,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -28,8 +29,9 @@ class GeminiAssistantServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         GeminiAssistantService service = new GeminiAssistantService(builder, "test-key", "gemini-2.5-flash");
 
-        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=test-key"))
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"))
                 .andExpect(method(POST))
+                .andExpect(header("x-goog-api-key", "test-key"))
                 .andExpect(content().string(containsString("\"role\":\"model\"")))
                 .andExpect(content().string(containsString("Request #42: ACCEPTED")))
                 .andRespond(withSuccess(

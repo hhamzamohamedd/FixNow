@@ -5,11 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="${pageTitle} ?: 'Admin Dashboard - FixNow'">Admin Dashboard - FixNow</title>
     <link rel="stylesheet" th:href="@{/css/fixnow-theme.css}" href="../static/css/fixnow-theme.css">
+    <style>
+        .record-actions { display:flex; gap:.4rem; }
+        .record-actions .danger { color:#b42318; border-color:#f3b6ae; }
+        dialog.record-dialog { width:min(92vw, 460px); margin:auto; padding:1.5rem; border:0; border-radius:18px; white-space:normal; text-align:left; color:#162f45; }
+        .record-dialog::backdrop { background:rgba(10,30,50,.55); }
+        .record-dialog label { display:block; font-weight:600; }
+        .record-dialog :is(input:not([type=checkbox]),textarea,select) { display:block; width:100%; padding:.7rem; border:1px solid #bccad5; border-radius:8px; margin-top:.35rem; font:inherit; }
+        .record-dialog input[type=checkbox] { width:auto; }
+    </style>
 </head>
 <body>
 <div th:replace="~{layout/topbar-core :: topbarCore('admin')}">
     <header class="site-topbar">
-        <a class="brand-lockup" href="#"><span class="brand-symbol">FN</span><span><strong>FixNow</strong><small>Fast home emergency services</small></span></a>
+        <a class="brand-lockup" href="#"><span class="brand-symbol"><img src="/images/fixnow.jpg" th:src="@{/images/fixnow.jpg}" alt="FixNow"></span><span><small>Fast home emergency services</small></span></a>
     </header>
 </div>
 
@@ -25,10 +34,28 @@
         <div>
             <p class="eyebrow">Admin operations</p>
             <h1>Welcome, <span th:text="${adminName} ?: 'Admin'">Admin</span></h1>
-            <p class="lead">This dashboard is ready for real system metrics once controllers provide database-backed values.</p>
+            <p class="lead">Monitor requests, payments, reviews and conversations.</p>
+            <div class="button-row">
+                <a href="#analytics" class="btn-secondary">Business analytics</a>
+                <a href="#moderation" class="btn-secondary">Live chat moderation</a>
+                <a href="#accounts" class="btn-secondary">Accounts</a>
+                <a href="#moderation-history" class="btn-secondary">Moderation history</a>
+            </div>
         </div>
         <span class="status-badge status-waiting" th:text="${systemStatus} ?: 'Awaiting system data'">Awaiting system data</span>
     </section>
+
+    <nav class="dashboard-tabs" aria-label="Dashboard sections">
+        <a href="#analytics">Analytics</a>
+        <a href="#finance">Finance</a>
+        <a href="#transfers">Payouts</a>
+        <a href="#transactions">Transactions</a>
+        <a href="#reviews">Reviews</a>
+        <a href="#conversations">Conversations</a>
+        <a href="#moderation">Live chat</a>
+        <a href="#accounts">Accounts</a>
+        <a href="#dispatch">Dispatch</a>
+    </nav>
 
     <section class="stats-row" aria-label="Admin system metrics">
         <article class="stat-card">
@@ -47,30 +74,263 @@
             <span class="metric-icon">V</span>
             <div><strong th:text="${reviewsCount} ?: '0'">0</strong><span>Reviews</span></div>
         </article>
+        <article class="stat-card">
+            <span class="metric-icon">$</span>
+            <div><strong th:text="${paidTransactions} ?: '0'">0</strong><span th:text="${preview ? 'Preview transactions' : 'Paid transactions'}">Paid transactions</span></div>
+        </article>
+        <article class="stat-card">
+            <span class="metric-icon">EGP</span>
+            <div><strong th:text="${paidRevenue} ?: '0.00'">0.00</strong><span th:text="${preview ? 'Preview collections' : 'Collected in date range'}">Collected in date range</span></div>
+        </article>
     </section>
 
+    <section class="summary-panel section-stack analytics-panel" id="analytics">
+        <div class="button-row">
+            <div>
+                <p class="eyebrow">Business intelligence · last 30 days</p>
+                <h2>Growth &amp; customer analytics</h2>
+                <p class="muted">Understand reach, demand, service quality, and the money flowing through FixNow.</p>
+            </div>
+            <span class="status-badge status-live">Live first-party data</span>
+        </div>
+        <div class="grid grid-4 analytics-kpis">
+            <article class="action-card"><p>Page views today</p><h2 th:text="${viewsToday}">0</h2><small class="muted" th:text="|${visitorsToday} unique visitors|">0 unique visitors</small></article>
+            <article class="action-card"><p>Monthly reach</p><h2 th:text="${visitorsThisMonth}">0</h2><small class="muted" th:text="|${viewsThisMonth} total views|">0 total views</small></article>
+            <article class="action-card"><p>Completed jobs</p><h2 th:text="${completedRequests}">0</h2><small class="muted">Successful service delivery</small></article>
+            <article class="action-card"><p>Request / visitor ratio</p><h2 th:text="|${conversionRate}%|">0%</h2><small class="muted">Demand signal, not a payment conversion</small></article>
+        </div>
+        <div class="grid grid-2 analytics-detail-grid">
+            <article class="action-card analytics-chart">
+                <div class="card-head"><div><p class="eyebrow">Traffic trend</p><h3>Views over the last 7 days</h3></div><span class="muted">Views · visitors</span></div>
+                <div class="analytics-bars">
+                    <div class="analytics-day" th:each="day : ${dailyAnalytics}">
+                        <div class="bar-group"><span class="bar views" th:style="|height:${day.views == 0 ? 4 : day.views * 12}px|" th:title="|${day.views} views|"></span><span class="bar visitors" th:style="|height:${day.visitors == 0 ? 4 : day.visitors * 12}px|" th:title="|${day.visitors} visitors|"></span></div>
+                        <small th:text="${day.label}">Mon</small>
+                    </div>
+                </div>
+                <div class="analytics-legend"><span><i class="legend-dot views"></i>Views</span><span><i class="legend-dot visitors"></i>Unique visitors</span></div>
+            </article>
+            <article class="action-card">
+                <div class="card-head"><div><p class="eyebrow">Demand &amp; trust</p><h3>What customers tell us</h3></div></div>
+                <dl class="summary-list analytics-list">
+                    <div><dt>Average rating</dt><dd th:text="|${averageRating} / 5|">0 / 5</dd></div>
+                    <div><dt>Total reviews</dt><dd th:text="${reviewsCount}">0</dd></div>
+                    <div><dt>Registered users</dt><dd th:text="${usersCount}">0</dd></div>
+                    <div><dt>Technicians available</dt><dd th:text="${techniciansCount}">0</dd></div>
+                </dl>
+            </article>
+        </div>
+        <article class="action-card top-pages-card">
+            <div class="card-head"><div><p class="eyebrow">Content performance</p><h3>Most visited pages</h3></div><span class="muted">This month</span></div>
+            <div class="top-pages" th:if="${!topPages.isEmpty()}"><div class="top-page" th:each="page : ${topPages}"><span th:text="${page.key}">/</span><strong th:text="${page.value}">0</strong></div></div>
+            <p class="muted" th:if="${topPages.isEmpty()}">No page views recorded yet. Open the public pages to start collecting traffic data.</p>
+            <small class="muted">Visitor IDs are random first-party cookies. No IP addresses or personal browsing identities are stored.</small>
+        </article>
+    </section>
+
+    <section class="summary-panel section-stack" id="finance">
+        <p class="eyebrow">Business report · EGP</p>
+        <div class="button-row">
+            <h2>Commission and technician earnings</h2>
+            <a class="btn-secondary" th:unless="${preview}" th:href="@{/admin/dashboard(preview=true,from=${from},to=${to})} + '#finance'">Preview figures</a>
+            <a class="btn-secondary" th:if="${preview}" th:href="@{/admin/dashboard(from=${from},to=${to})} + '#finance'">Return to actuals</a>
+        </div>
+        <form class="button-row" method="get" th:action="@{/admin/dashboard} + '#finance'">
+            <input th:if="${preview}" type="hidden" name="preview" value="true">
+            <label>From <input type="date" name="from" required th:value="${from}"></label>
+            <label>Through <input type="date" name="to" required th:value="${to}"></label>
+            <button class="btn" type="submit">Apply dates</button>
+            <a class="btn-secondary" th:href="@{/admin/dashboard(preview=${preview})} + '#finance'">This month</a>
+            <a class="btn-secondary" th:href="@{/admin/dashboard(from=${yearStart},preview=${preview})} + '#finance'">This year</a>
+        </form>
+        <p role="alert" th:if="${rangeError}">Choose an end date on or after the start date.</p>
+        <div class="grid grid-3" th:unless="${rangeError}">
+            <article class="action-card"><p>FixNow commission</p><h2 th:text="${earned + ' EGP'}"></h2></article>
+            <article class="action-card"><p>Technician earnings</p><h2 th:text="${technicianNet + ' EGP'}"></h2></article>
+            <article class="action-card"><p>Currently held · all dates</p><h2 th:text="${held + ' EGP'}"></h2></article>
+        </div>
+        <p class="muted">Collections include each payment on the day received. Earnings count only after both completion and full payment. Dates use Cairo time. Undated older payments are excluded.</p>
+    </section>
+    <section id="transfers" class="summary-panel section-stack">
+        <h2>Technician payouts</h2>
+        <p class="eyebrow" th:text="|${heldCount} awaiting approval|"></p>
+        <p class="muted">Ratings above 3 are approved automatically. Ratings of 3 or below wait here for your decision; you may approve all earnings or deduct 20 EGP, 30 EGP, 50 EGP, or a custom amount with a reason.</p>
+        <th:block th:each="job : ${allRequests}">
+            <article class="action-card" th:if="${job.payoutOnHold}" th:with="feedback=${payoutReviews[job.id]}">
+                <span class="status-badge status-alert" th:text="|Checkout rating · ${job.checkoutRating}/5|"></span>
+                <h3 th:text="|#${job.id} · ${job.technician.name} · ${job.category}|"></h3>
+                <p th:text="${feedback != null ? feedback.comment : 'Review removed. Original rating retained for approval.'}"></p>
+                <form class="section-stack" method="post" th:action="@{/admin/request/{id}/payout-approve(id=${job.id})}">
+                    <label>Deduct from technician
+                        <select name="deductionAmount" required>
+                            <option value="0">Send all (0 EGP deduction)</option>
+                            <option value="20">Deduct 20 EGP</option>
+                            <option value="30">Deduct 30 EGP</option>
+                            <option value="50">Deduct 50 EGP</option>
+                            <option value="custom">Custom amount</option>
+                        </select>
+                    </label>
+                    <label>Custom deduction (EGP)<input type="number" name="customDeductionAmount" min="0" max="1000000" step="0.01" placeholder="Only used for Custom amount"></label>
+                    <label>Reason <textarea name="reason" maxlength="500" placeholder="Required when deducting money"></textarea></label>
+                    <button class="btn" type="submit">Approve payout</button>
+                </form>
+                <div th:replace="~{layout/admin-actions :: warning(${job}, ${feedback != null ? feedback.rating : job.checkoutRating})}"></div>
+            </article>
+        </th:block>
+    </section>
     <section class="grid grid-3" aria-label="Admin management cards">
         <article class="action-card">
             <span class="service-icon is-soft">USR</span>
             <h2>User management</h2>
             <p class="card-copy">Monitor registered users from the live database count.</p>
-            <a class="btn-secondary" th:href="@{/admin/dashboard}" href="/admin/dashboard">Refresh users</a>
+            <a class="btn-secondary" href="#accounts">Manage accounts</a>
         </article>
         <article class="action-card">
             <span class="service-icon is-soft">DSP</span>
             <h2>Dispatch overview</h2>
             <p class="card-copy">Assign pending customer requests to available technicians.</p>
-            <a class="btn-secondary" th:href="@{/admin/dashboard}" href="/admin/dashboard">Refresh dispatch</a>
+            <a class="btn-secondary" href="#dispatch">View dispatch</a>
         </article>
         <article class="action-card">
             <span class="service-icon is-soft">REV</span>
             <h2>Review quality</h2>
             <p class="card-copy">Review count is connected to completed service feedback.</p>
-            <a class="btn-secondary" th:href="@{/admin/dashboard}" href="/admin/dashboard">Refresh reviews</a>
+            <a class="btn-secondary" href="#reviews">Manage reviews</a>
         </article>
     </section>
 
-    <section class="activity-panel" aria-label="Dispatch queue">
+    <section id="transactions" class="activity-panel table-panel" aria-label="All transactions">
+        <div class="card-head">
+            <div>
+                <p class="eyebrow">Financial monitoring</p>
+                <h2>All transactions</h2>
+                <p class="muted">Every service request is listed with its price, payment status, and payment reference.</p>
+            </div>
+            <span class="status-badge status-live">Live database</span>
+        </div>
+        <div class="table-wrap" th:if="${allRequests != null and !#lists.isEmpty(allRequests)}">
+            <table>
+                <thead><tr><th>ID</th><th>Actions</th><th>Customer</th><th>Service</th><th>Technician</th><th>Status</th><th>Amount</th><th>Payment</th><th>Commission</th><th>Technician net</th><th>Deposit ref.</th><th>Order ref.</th></tr></thead>
+                <tbody>
+                <tr th:each="request : ${allRequests}">
+                    <td th:text="${'#' + request.id}">#1</td>
+                    <td><div th:replace="~{layout/admin-actions :: actions('request', ${request})}"></div></td>
+                    <td th:text="${request.user != null ? request.user.name : 'Unknown'}">Customer</td>
+                    <td><span th:text="${request.category}">Plumbing</span>
+                        <div th:replace="~{layout/photos :: gallery(${request}, 'request')}"></div></td>
+                    <td th:text="${request.technician != null ? request.technician.name : 'Not assigned'}">Technician</td>
+                    <td><span class="status-badge status-waiting" th:text="${request.status}">PENDING</span></td>
+                    <td th:text="${request.priceEgp != null ? request.priceEgp + ' EGP' : 'Not priced'}">Not priced</td>
+                    <td><span class="status-badge" th:classappend="${request.paymentStatus == 'PAID'} ? ' status-live' : ' status-alert'" th:text="${request.paymentLabel}">UNPAID</span></td>
+                    <td th:text="${request.earnedDate != null ? request.commission : '—'}"></td>
+                    <td th:text="${request.earnedDate != null ? request.technicianNet : '—'}"></td>
+                    <td th:text="${(request.depositOrderId ?: '—')}"></td>
+                    <td th:text="${(request.paymobOrderId ?: '—')}">—</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="empty-state" th:if="${allRequests == null or #lists.isEmpty(allRequests)}"><h3>No transactions yet</h3><p class="muted">Service requests will appear here automatically.</p></div>
+    </section>
+
+    <section class="section-stack" aria-label="Feedback and conversations">
+        <article id="reviews" class="activity-panel table-panel" aria-label="All reviews">
+            <p class="eyebrow">Customer feedback</p>
+            <h2>All reviews</h2>
+            <div class="table-wrap" th:if="${allReviews != null and !#lists.isEmpty(allReviews)}">
+                <table>
+                    <thead><tr><th>Rating</th><th>Customer</th><th>Technician</th><th>Review</th><th>Actions</th></tr></thead>
+                    <tbody><tr th:each="review : ${allReviews}">
+                        <td th:text="${review.rating + ' / 5'}">5 / 5</td>
+                        <td th:text="${review.user != null ? review.user.name : 'Unknown'}">Customer</td>
+                        <td th:text="${review.technician != null ? review.technician.name : 'Unknown'}">Technician</td>
+                        <td th:text="${review.comment}">Great service</td>
+                        <td>
+                            <div th:replace="~{layout/admin-actions :: actions('review', ${review})}"></div>
+                            <div th:replace="~{layout/admin-actions :: warning(${review.request}, ${review.rating})}"></div>
+                        </td>
+                    </tr></tbody>
+                </table>
+            </div>
+            <p class="muted" th:if="${allReviews == null or #lists.isEmpty(allReviews)}">No reviews have been submitted.</p>
+        </article>
+
+        <article id="conversations" class="activity-panel table-panel" aria-label="Recent website activity">
+            <p class="eyebrow">Visibility</p>
+            <h2>All conversations</h2>
+            <p class="muted">All customer and technician messages connected to requests.</p>
+            <div class="table-wrap" th:if="${recentMessages != null and !#lists.isEmpty(recentMessages)}">
+                <table>
+                    <thead><tr><th>Request</th><th>From</th><th>To</th><th>Message</th><th>Actions</th></tr></thead>
+                    <tbody><tr th:each="message : ${recentMessages}">
+                        <td th:text="${message.request != null ? '#' + message.request.id : 'General'}">#1</td>
+                        <td th:text="${message.sender != null ? message.sender.name : 'Unknown'}">Sender</td>
+                        <td th:text="${message.receiver != null ? message.receiver.name : 'Unknown'}">Receiver</td>
+                        <td><span th:text="${message.content}">Message</span>
+                            <div th:replace="~{layout/photos :: gallery(${message}, 'message')}"></div></td>
+                        <td><div th:replace="~{layout/admin-actions :: actions('message', ${message})}"></div></td>
+                    </tr></tbody>
+                </table>
+            </div>
+            <p class="muted" th:if="${recentMessages == null or #lists.isEmpty(recentMessages)}">No messages have been recorded.</p>
+        </article>
+    </section>
+
+    <section id="moderation" class="activity-panel section-stack" th:attr="data-source=@{/admin/live-chat}">
+        <div class="button-row">
+            <h2>Live chat moderation</h2>
+            <span class="status-badge status-live" id="live-status">Connecting…</span>
+            <button type="button" class="btn-secondary" id="refresh-chats">Refresh now</button>
+        </div>
+        <p class="muted">Newest messages first. Updates every 5 seconds while this page is visible. Updates pause while you moderate a conversation.</p>
+        <div id="live-threads"></div>
+    </section>
+    <section id="accounts" class="activity-panel table-panel">
+        <h2>Accounts</h2>
+        <div class="action-card" th:each="profile : ${pendingProfiles}">
+            <strong th:text="|Pending technician profile · ${profile.user.name}|"></strong>
+            <p class="muted" th:text="|Name: ${profile.pendingName ?: profile.name} · Phone: ${profile.user.pendingPhone ?: profile.user.phone} · Skill: ${profile.pendingSkill ?: profile.skill}|"></p>
+            <p class="muted" th:text="${profile.pendingDescription != null ? profile.pendingDescription : 'No bio change'}"></p>
+            <form method="post" th:action="@{/admin/profile/{id}/approve(id=${profile.id})}">
+                <button class="btn" type="submit">Approve profile changes</button>
+            </form>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Actions</th></tr></thead>
+                <tbody><tr th:each="account : ${accounts}">
+                    <td th:text="${account.name}"></td>
+                    <td th:text="${account.email}"></td>
+                    <td th:text="${account.role}"></td>
+                    <td th:if="${account.role.name() == 'ADMIN'}">Protected</td>
+                    <td th:unless="${account.role.name() == 'ADMIN'}"><div class="button-row">
+                        <span class="status-badge" th:text="${account.suspended ? 'Suspended' : 'Active'}"></span>
+                        <div th:replace="~{layout/moderation :: controls(${account}, null)}"></div>
+                        <div th:replace="~{layout/admin-actions :: actions('account', ${account})}"></div>
+                    </div></td>
+                </tr></tbody>
+            </table>
+        </div>
+    </section>
+    <section id="moderation-history" class="activity-panel table-panel">
+        <h2>Moderation history</h2>
+        <p class="muted" th:if="${#lists.isEmpty(moderationHistory)}">No moderation actions recorded yet.</p>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(moderationHistory)}">
+            <table>
+                <thead><tr><th>Cairo time</th><th>Admin</th><th>Action</th><th>Account</th><th>Request</th><th>Reason or warning</th></tr></thead>
+                <tbody><tr th:each="event : ${moderationHistory}">
+                    <td th:text="${#temporals.format(event.createdAt, 'dd MMM yyyy HH:mm')}"></td>
+                    <td th:text="|#${event.adminId}|"></td>
+                    <td><span th:text="${#strings.replace(event.action.name(), '_', ' ')}"></span>
+                        <small th:if="${event.messageId != null}" th:text="|#${event.messageId}|"></small></td>
+                    <td th:text="${event.accountId == null ? '—' : event.accountName + ' #' + event.accountId}"></td>
+                    <td th:text="${event.requestId ?: '—'}"></td>
+                    <td class="warning-text" th:text="${event.reason}"></td>
+                </tr></tbody>
+            </table>
+        </div>
+    </section>
+    <section id="dispatch" class="activity-panel" aria-label="Dispatch queue">
         <p class="eyebrow">Dispatch queue</p>
         <h2>Pending requests</h2>
         <div class="empty-state centered" th:if="${pendingRequests == null or #lists.isEmpty(pendingRequests)}">
@@ -112,5 +372,6 @@
     <footer class="site-footer"><p>FixNow Spring Boot MVC view layer.</p></footer>
 </div>
 <script th:src="@{/js/fixnow-ui.js}" src="../static/js/fixnow-ui.js"></script>
+<script th:src="@{/js/moderation.js}"></script>
 </body>
 </html>

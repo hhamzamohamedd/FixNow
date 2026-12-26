@@ -4,9 +4,7 @@
 <footer class="site-footer" th:fragment="baseFooter">
     <div>
         <a class="footer-brand" th:href="@{/}" href="/">
-            <span class="brand-symbol" aria-hidden="true">FN</span>
-            <span>
-                <strong th:text="${applicationName} ?: 'FixNow'">FixNow</strong>
+            <span class="brand-symbol"><img src="/images/fixnow.jpg" th:src="@{/images/fixnow.jpg}" alt="FixNow"></span><span>
                 <small>Emergency services, clearly tracked.</small>
             </span>
         </a>

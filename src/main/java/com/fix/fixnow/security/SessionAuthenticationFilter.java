@@ -20,6 +20,12 @@ import java.util.List;
 @Component
 public class SessionAuthenticationFilter extends OncePerRequestFilter {
 
+    private final com.fix.fixnow.repository.UserRepo users;
+
+    public SessionAuthenticationFilter(com.fix.fixnow.repository.UserRepo users) {
+        this.users = users;
+    }
+
     @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,
@@ -39,6 +45,17 @@ public class SessionAuthenticationFilter extends OncePerRequestFilter {
 
             if (email instanceof String userEmail && role instanceof String userRole) {
 
+                Object id = session.getAttribute(SessionAuthConstants.AUTH_USER_ID);
+                Object version = session.getAttribute(SessionAuthConstants.AUTH_VERSION);
+                long issued = version instanceof Long v ? v : 0;
+                if (!(id instanceof Long userId) || users.findById(userId)
+                        .filter(user -> !user.isSuspended() && user.getSessionVersion() == issued
+                                && userEmail.equals(user.getEmail()) && userRole.equals(user.getRole().name())).isEmpty()) {
+                    session.invalidate();
+                    SecurityContextHolder.clearContext();
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 UsernamePasswordAuthenticationToken auth =
                         new UsernamePasswordAuthenticationToken(
                                 userEmail,

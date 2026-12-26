@@ -2,7 +2,6 @@ package com.fix.fixnow.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -14,7 +13,6 @@ public class ReviewDTO {
     @Max(5)
     private int rating;
 
-    @NotBlank
     @Size(max = 255)
     private String comment;
 
