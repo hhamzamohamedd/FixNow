@@ -43,12 +43,13 @@ public class ProfileController {
             flash.addFlashAttribute("errorMessage", "Use a name and Egyptian number like +201012345678.");
             return "redirect:/profile";
         }
-        boolean changingPassword = newPassword != null && !newPassword.isBlank();
+        String requestedPassword = newPassword == null ? "" : newPassword;
+        boolean changingPassword = !requestedPassword.isBlank();
         if (changingPassword && (oldPassword == null || !encoder.matches(oldPassword, user.getPassword()))) {
             flash.addFlashAttribute("errorMessage", "The old password is incorrect. Password was not changed.");
             return "redirect:/profile";
         }
-        if (changingPassword && newPassword.length() < 8) {
+        if (changingPassword && requestedPassword.length() < 8) {
             flash.addFlashAttribute("errorMessage", "The new password must be at least 8 characters.");
             return "redirect:/profile";
         }
@@ -65,7 +66,7 @@ public class ProfileController {
             session.setAttribute(SessionAuthConstants.AUTH_NAME, name);
             flash.addFlashAttribute("successMessage", "Profile updated.");
         }
-        if (changingPassword) user.setPassword(encoder.encode(newPassword));
+        if (changingPassword) user.setPassword(encoder.encode(requestedPassword));
         users.save(user);
         if (technician != null) technicians.save(technician);
         return "redirect:/profile";
