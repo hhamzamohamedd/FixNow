@@ -1,9 +1,0 @@
-.git
-.idea
-.vscode
-target
-data
-src/.env
-*.iml
-README.md
-context.md
