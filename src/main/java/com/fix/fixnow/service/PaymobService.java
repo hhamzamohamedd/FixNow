@@ -137,14 +137,41 @@ public class PaymobService {
     }
 
     String browserReturnUrl(String host) {
-        // Local development uses separate cookies for localhost, loopback and the LAN IP.
-        // Never copy an arbitrary Host header into a payment redirect.
+        // The default callback URL is localhost, which means the phone itself when
+        // checkout is started from a phone. For local development, use the same
+        // loopback/LAN address the browser used, but never copy an arbitrary public
+        // Host header into a payment redirect.
         var configured = java.net.URI.create(callbackUrl);
-        if ("http".equals(configured.getScheme()) && ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host))) {
+        if ("http".equalsIgnoreCase(configured.getScheme())
+                && ("localhost".equalsIgnoreCase(configured.getHost())
+                    || "127.0.0.1".equals(configured.getHost()))
+                && isLocalBrowserHost(host)) {
             return org.springframework.web.util.UriComponentsBuilder.fromUri(configured)
                     .host(host).build(true).toUriString();
         }
         return callbackUrl;
+    }
+
+    private boolean isLocalBrowserHost(String host) {
+        if (host == null) return false;
+        if ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host)) return true;
+
+        String[] octets = host.split("\\.", -1);
+        if (octets.length != 4) return false;
+        int[] address = new int[4];
+        try {
+            for (int i = 0; i < octets.length; i++) {
+                if (octets[i].isEmpty() || octets[i].length() > 3) return false;
+                address[i] = Integer.parseInt(octets[i]);
+                if (address[i] < 0 || address[i] > 255) return false;
+            }
+        } catch (NumberFormatException ex) {
+            return false;
+        }
+
+        return address[0] == 10
+                || (address[0] == 172 && address[1] >= 16 && address[1] <= 31)
+                || (address[0] == 192 && address[1] == 168);
     }
 
     public String createPaymentUrl(ServiceRequest request, boolean useCard, String browserHost) {
