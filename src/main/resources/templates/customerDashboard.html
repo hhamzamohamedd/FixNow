@@ -79,13 +79,13 @@
             <a th:href="@{/customer/dashboard#requests}" th:class="${history ? 'btn-secondary' : 'btn'}"
                th:attr="aria-current=${history ? null : 'page'}">Active requests (<span th:text="${activeRequestsCount}"></span>)</a>
             <a th:href="@{/customer/dashboard#requests(history=true)}" th:class="${history ? 'btn' : 'btn-secondary'}"
-               th:attr="aria-current=${history ? 'page' : null}">Request history (<span th:text="${completedRequestsCount}"></span>)</a>
+               th:attr="aria-current=${history ? 'page' : null}">Request history (<span th:text="${historyRequestsCount}"></span>)</a>
         </nav>
 
         <div class="empty-state centered" th:if="${requests == null or #lists.isEmpty(requests)}">
             <span class="service-icon is-soft">0</span>
-            <h3 th:text="${history ? 'No completed requests yet' : 'No active requests'}"></h3>
-            <p class="muted" th:if="${history}">Completed requests will appear here.</p>
+            <h3 th:text="${history ? 'No past requests yet' : 'No active requests'}"></h3>
+            <p class="muted" th:if="${history}">Completed and cancelled requests will appear here.</p>
             <a class="btn" th:unless="${history}" th:href="@{/customer/request/new}" href="/customer/request/new">Create request</a>
         </div>
 
@@ -122,6 +122,15 @@
     </section>
 </main>
 
+<dialog id="refund-notice" class="summary-panel" aria-labelledby="refund-title" th:if="${refundAmount != null}"
+        style="max-width: 420px; margin: auto;">
+    <h2 id="refund-title">Request cancelled</h2>
+    <p>Your refund of <strong th:text="${refundAmount} + ' EGP'">0 EGP</strong> is being processed because you cancelled this request.</p>
+    <p class="muted">It will go back to your original payment method. This usually takes 5 to 14 business days, depending on your bank.</p>
+    <form method="dialog"><button class="btn" type="submit">OK</button></form>
+</dialog>
+<script th:if="${refundAmount != null}">document.getElementById('refund-notice').showModal();</script>
+
 <div th:replace="~{layout/base-footer :: baseFooter}">
     <footer class="site-footer"><p>FixNow Spring Boot MVC view layer.</p></footer>
 </div>
@@ -140,7 +149,8 @@
         <div class="assistant-messages" id="assistant-messages" role="log" aria-live="polite" aria-relevant="additions text">
             <p class="assistant-message assistant-message-bot">Hi! I’m FixNow’s AI assistant. How can I help?</p>
         </div>
-        <form class="assistant-form" id="assistant-form" action="/api/customer/assistant/chat">
+        <form class="assistant-form" id="assistant-form" action="/api/customer/assistant/chat"
+              th:attr="data-csrf-header=${_csrf.headerName},data-csrf-token=${_csrf.token}">
             <label class="sr-only" for="assistant-input">Your message</label>
             <textarea id="assistant-input" name="message" rows="2" maxlength="2000" required
                       placeholder="Ask about a repair or your service request..."></textarea>

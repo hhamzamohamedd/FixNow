@@ -706,6 +706,13 @@
             return message;
         }
 
+        // Spring Security rejects POST requests that do not carry the CSRF token.
+        function jsonHeaders() {
+            var headers = { "Content-Type": "application/json" };
+            headers[form.dataset.csrfHeader] = form.dataset.csrfToken;
+            return headers;
+        }
+
         form.addEventListener("submit", async function (event) {
             event.preventDefault();
             var text = input.value.trim();
@@ -724,12 +731,12 @@
             try {
                 var response = await fetch(form.action, {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    headers: jsonHeaders(),
                     body: JSON.stringify({ message: text })
                 });
                 var result = await response.json();
                 if (!response.ok) {
-                    var errorMessage = result.error || result.detail || "The AI assistant is temporarily unavailable.";
+                    var errorMessage = result.error || result.detail || result.message || "The AI assistant is temporarily unavailable.";
                     pendingMessage.textContent = translate(errorMessage, root.getAttribute("data-language"));
                     pendingMessage.classList.add("assistant-message-error");
                 } else if (typeof result.reply === "string" && result.reply.trim()) {
@@ -780,7 +787,7 @@
                 try {
                     var response = await fetch("/api/customer/assistant/request", {
                         method: "POST",
-                        headers: { "Content-Type": "application/json" },
+                        headers: jsonHeaders(),
                         body: JSON.stringify({
                             description: String(draft.description || ""),
                             category: String(draft.category || ""),

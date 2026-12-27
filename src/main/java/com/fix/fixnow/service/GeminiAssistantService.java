@@ -54,7 +54,8 @@ public class GeminiAssistantService {
         this.restClient = restClientBuilder
                 .baseUrl("https://generativelanguage.googleapis.com")
                 .build();
-        this.apiKey = apiKey;
+        // .env values keep surrounding quotes and spaces, which Google rejects.
+        this.apiKey = apiKey.strip().replaceAll("^[\"']|[\"']$", "");
         this.model = model;
     }
 
@@ -107,7 +108,8 @@ public class GeminiAssistantService {
                     .body(GeminiResponse.class);
         } catch (RestClientResponseException ex) {
             HttpStatusCode status = ex.getStatusCode();
-            logger.warn("Gemini assistant request failed with HTTP status {}", status.value());
+            logger.warn("Gemini assistant request failed with HTTP status {}: {}",
+                    status.value(), ex.getResponseBodyAsString());
             throw new AiAssistantUnavailableException("The AI assistant is temporarily unavailable.");
         } catch (ResourceAccessException ex) {
             logger.warn("Gemini assistant could not be reached.");

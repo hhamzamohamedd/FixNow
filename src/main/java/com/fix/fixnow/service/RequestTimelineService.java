@@ -12,6 +12,9 @@ public class RequestTimelineService {
     public List<RequestTimelineStep> buildTimeline(ServiceRequest request) {
         String currentStatus = request == null ? ServiceRequest.PENDING : request.getStatus();
         int currentIndex = statusIndex(currentStatus);
+        if (ServiceRequest.CANCELLED.equals(currentStatus)) {
+            return List.of(step(ServiceRequest.CANCELLED, "Request cancelled", "You cancelled this request.", 0, 0));
+        }
 
         return List.of(
                 step(ServiceRequest.PENDING, "Request submitted", "Matching starts after checkout.", currentIndex, 0),
@@ -26,6 +29,7 @@ public class RequestTimelineService {
             return "Create request";
         }
         return switch (request.getStatus()) {
+            case ServiceRequest.CANCELLED -> "Cancelled";
             case ServiceRequest.PAYMENT_DUE -> "Payment required";
             case ServiceRequest.DEPOSIT_DUE -> "Deposit required";
             case ServiceRequest.PENDING -> "Waiting for assignment";
@@ -41,6 +45,9 @@ public class RequestTimelineService {
             return "Create a request first, then this page can display status and assignment data.";
         }
         return switch (request.getStatus()) {
+            case ServiceRequest.CANCELLED -> request.getRefundAmount().signum() > 0
+                    ? "Your refund of " + request.getRefundAmount() + " EGP is being processed."
+                    : "This request was cancelled. Nothing was charged.";
             case ServiceRequest.PAYMENT_DUE -> "Pay once to start matching. The technician receives their share after completion.";
             case ServiceRequest.DEPOSIT_DUE -> "Pay 50% to start technician matching.";
             case ServiceRequest.PENDING -> "Your request is open to qualified technicians. The first to accept will take the job.";

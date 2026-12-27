@@ -80,11 +80,14 @@ public class CustomerController {
                 .map(ServiceRequest::getId)
                 .toList();
         var groups = requests.stream().sorted(java.util.Comparator.comparing(ServiceRequest::getId).reversed())
-                .collect(java.util.stream.Collectors.partitioningBy(job -> ServiceRequest.COMPLETED.equals(job.getStatus())));
+                .collect(java.util.stream.Collectors.partitioningBy(job -> ServiceRequest.COMPLETED.equals(job.getStatus())
+                        || ServiceRequest.CANCELLED.equals(job.getStatus())));
         model.addAttribute("history", history);
         model.addAttribute("requests", groups.get(history));
         model.addAttribute("activeRequestsCount", groups.get(false).size());
-        model.addAttribute("completedRequestsCount", groups.get(true).size());
+        model.addAttribute("completedRequestsCount", groups.get(true).stream()
+                .filter(job -> ServiceRequest.COMPLETED.equals(job.getStatus())).count());
+        model.addAttribute("historyRequestsCount", groups.get(true).size());
         model.addAttribute("balanceDue", groups.get(true).stream().anyMatch(ServiceRequest::isPayable));
         model.addAttribute("pendingReviewsCount", reviewableRequestIds.size());
         model.addAttribute("reviewableRequestIds", reviewableRequestIds);
@@ -203,7 +206,8 @@ public class CustomerController {
     public String cancelRequest(@PathVariable Long id, HttpSession session, RedirectAttributes flash) {
         Long userId = currentUserId(session);
         if (userId == null) return "redirect:/login";
-        ServiceRequest request = serviceRequestRepo.findById(id).orElse(null);
+        // Locked so a technician cannot accept the job while it is being cancelled.
+        ServiceRequest request = serviceRequestRepo.findLockedById(id).orElse(null);
         if (request == null || request.getUser() == null || !userId.equals(request.getUser().getId())) {
             return "redirect:/access-denied";
         }
@@ -211,9 +215,19 @@ public class CustomerController {
             flash.addFlashAttribute("errorMessage", "This request can no longer be cancelled.");
             return "redirect:/customer/request/" + id;
         }
+        var technician = request.getTechnician();
         request.cancel();
-        serviceRequestRepo.save(request);
-        flash.addFlashAttribute("successMessage", "Request cancelled successfully.");
+        serviceRequestRepo.saveAndFlush(request);
+        if (technician != null && serviceRequestRepo.findByTechnician_Id(technician.getId()).stream()
+                .noneMatch(job -> ServiceRequest.ASSIGNED.equals(job.getStatus())
+                        || ServiceRequest.ACCEPTED.equals(job.getStatus()))) {
+            technician.setAvailable(true);
+        }
+        if (request.getRefundAmount().signum() > 0) {
+            flash.addFlashAttribute("refundAmount", request.getRefundAmount());
+        } else {
+            flash.addFlashAttribute("successMessage", "Request cancelled successfully.");
+        }
         return "redirect:/customer/dashboard";
     }
 

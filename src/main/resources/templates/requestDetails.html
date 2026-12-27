@@ -92,7 +92,7 @@
                 <form th:if="${request.payable}" th:action="@{/customer/request/{id}/payment(id=${requestId})}" method="get">
                     <button class="btn" type="submit">Pay <span th:text="${due} + ' EGP'">500.00 EGP</span></button>
                 </form>
-                <form th:if="${request.canBeCancelled()}" th:action="@{/customer/request/{id}/cancel(id=${requestId})}" method="post" onsubmit="return confirm('Cancel this request?');">
+                <form th:if="${request.canBeCancelled()}" th:action="@{/customer/request/{id}/cancel(id=${requestId})}" method="post" onsubmit="return confirm('Cancel this request? Any amount you paid will be refunded.');">
                     <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
                     <button class="btn-secondary" type="submit">Cancel request</button>
                 </form>

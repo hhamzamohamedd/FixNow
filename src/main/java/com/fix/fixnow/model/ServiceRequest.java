@@ -105,7 +105,13 @@ public class ServiceRequest extends PhotoOwner {
         return "DEPOSIT_PAID".equals(paymentStatus) ? getDeposit() : priceEgp;
     }
 
+    public BigDecimal getRefundAmount() {
+        if (!"REFUND_PENDING".equals(paymentStatus)) return BigDecimal.ZERO;
+        return paidDate != null ? priceEgp : getDeposit();
+    }
+
     public String getPaymentLabel() {
+        if ("REFUND_PENDING".equals(paymentStatus)) return "Refund in process · " + getRefundAmount() + " EGP";
         if ("DEPOSIT_PAID".equals(paymentStatus)) return "Deposit paid · " + getBalance() + " EGP remaining";
         if (isPaymentHeld()) return "Paid in full · held until completion";
         return paymentStatus;
@@ -288,15 +294,15 @@ public class ServiceRequest extends PhotoOwner {
     public void setUrgency(String urgency) { this.urgency = urgency; }
 
     public boolean canBeCancelled() {
-        return !ACCEPTED.equals(status) && !COMPLETED.equals(status) && !CANCELLED.equals(status)
-                && depositDate == null && paidDate == null;
+        return !ACCEPTED.equals(status) && !COMPLETED.equals(status) && !CANCELLED.equals(status);
     }
 
     public void cancel() {
         if (!canBeCancelled()) throw new IllegalStateException("This request can no longer be cancelled");
         clearCheckout();
         status = CANCELLED;
-        paymentStatus = "CANCELLED";
+        paymentStatus = depositDate != null || paidDate != null ? "REFUND_PENDING" : "CANCELLED";
+        technician = null;
         offerDeadline = null;
     }
 
