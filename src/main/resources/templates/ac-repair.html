@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AC Repair in Cairo: See the Price First - FixNow</title>
+    <meta name="description" content="Book an AC technician online in Cairo. See the price first, pay 50% to start and 50% after the work.">
+    <meta property="og:title" content="AC Repair in Cairo - FixNow">
+    <meta property="og:description" content="See the price before you book.">
+    <link rel="stylesheet" th:href="@{/css/fixnow-theme.css}">
+</head>
+<body>
+<div th:replace="~{layout/topbar-core :: topbarCore('public')}"></div>
+<main class="page-shell section-stack">
+    <section class="hero-panel">
+        <p class="eyebrow">AC repair in Cairo</p>
+        <h1>Cool home, clear price.</h1>
+        <p class="lead">Book an AC technician online. Pay 50% to start and 50% after the work.</p>
+        <p dir="rtl" lang="ar">تصليح تكييف في القاهرة: اعرف السعر قبل ما تحجز.</p>
+        <a class="btn" th:href="@{/register}">Create account to book</a>
+        <a class="btn-soft" th:href="@{/login}">Sign in</a>
+    </section>
+    <div class="card-grid">
+        <article class="form-panel" th:each="service : ${services}">
+            <img th:if="${service.image}" th:src="@{${service.image}}" th:alt="${service.name}" style="width:100%;height:140px;object-fit:contain">
+            <h2 th:text="${service.name}"></h2>
+            <p th:text="${service.description}"></p>
+            <p><strong th:text="${service.basePrice + ' EGP'}"></strong></p>
+            <a class="btn" th:href="@{/catalog/{id}(id=${service.id})}">View details</a>
+        </article>
+    </div>
+    <p class="muted">Urgent requests add 25% and emergency requests add 50%.</p>
+</main>
+<script th:src="@{/js/fixnow-ui.js}"></script>
+</body>
+</html>
