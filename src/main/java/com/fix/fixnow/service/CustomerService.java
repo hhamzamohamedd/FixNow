@@ -36,7 +36,9 @@ public class CustomerService {
     @Transactional
     public ServiceRequest createRequest(ServiceRequest request) {
         request.beginBooking(commissionPercent);
-        request.setPriceEgp(pricingService.quote(request.getCategory(), request.getUrgency()));
+        request.setPriceEgp(request.getSelectedServiceBasePrice() == null
+                ? pricingService.quote(request.getCategory(), request.getUrgency())
+                : pricingService.quote(request.getSelectedServiceBasePrice(), request.getUrgency()));
         request.setPaymentStatus("UNPAID");
         return serviceRequestRepo.save(request);
     }

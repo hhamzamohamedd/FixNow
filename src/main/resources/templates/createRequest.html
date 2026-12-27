@@ -28,35 +28,11 @@
                 <p class="form-message form-message-error" th:if="${errorMessage}" th:text="${errorMessage}" role="alert"></p>
 
                 <div class="category-grid" aria-label="Service category cards">
-                    <label class="category-card">
-                        <input type="radio" name="category" value="PLUMBING" required>
-                        <span class="service-icon">PL</span>
-                        <strong>Plumbing</strong>
-                        <p class="muted">Leaks, sinks, drains</p>
-                    </label>
-                    <label class="category-card">
-                        <input type="radio" name="category" value="ELECTRICITY">
-                        <span class="service-icon">EL</span>
-                        <strong>Electricity</strong>
-                        <p class="muted">Power, lighting, sockets</p>
-                    </label>
-                    <label class="category-card">
-                        <input type="radio" name="category" value="AC_REPAIR">
-                        <span class="service-icon">AC</span>
-                        <strong>AC Repair</strong>
-                        <p class="muted">Cooling and filter issues</p>
-                    </label>
-                    <label class="category-card">
-                        <input type="radio" name="category" value="LOCKSMITH">
-                        <span class="service-icon">LK</span>
-                        <strong>Locksmith</strong>
-                        <p class="muted">Locks and access support</p>
-                    </label>
-                    <label class="category-card">
-                        <input type="radio" name="category" value="APPLIANCE">
-                        <span class="service-icon">AP</span>
-                        <strong>Appliance Repair</strong>
-                        <p class="muted">AC, fridge, washer</p>
+                    <label class="category-card" th:each="service, stat : ${catalogServices}">
+                        <input type="radio" name="category" th:value="${service.category}" th:required="${stat.first}">
+                        <span class="service-icon" th:text="${service.category.substring(0, 2)}">PL</span>
+                        <strong th:text="${service.name}">Plumbing</strong>
+                        <p class="muted" th:text="${service.description}">Leaks, sinks, drains</p>
                     </label>
                 </div>
 
@@ -81,7 +57,7 @@
                 </div>
 
                 <div th:replace="~{layout/photos :: picker}"></div>
-                <p class="muted">Pay 50% to start matching and the remaining 50% after the technician completes the job. Estimated prices: Plumbing 500 EGP, Electricity 450 EGP, AC Repair 600 EGP, Locksmith 350 EGP, Appliance Repair 550 EGP. Urgent adds 25%; Emergency adds 50%.</p>
+                <p class="muted">Pay a 50% deposit to start matching. Pay the remaining balance after the technician completes the request.</p>
 
                 <div class="button-row">
                     <button class="btn" type="submit">Continue to 50% deposit</button>

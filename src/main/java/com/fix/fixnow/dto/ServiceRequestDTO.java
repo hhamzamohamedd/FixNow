@@ -32,6 +32,7 @@ public class ServiceRequestDTO {
     private Long userId;
 
     private Long technicianId;
+    private Long serviceId;
 
     public ServiceRequestDTO() {}
 
@@ -58,4 +59,6 @@ public class ServiceRequestDTO {
 
     public Long getTechnicianId() { return technicianId; }
     public void setTechnicianId(Long technicianId) { this.technicianId = technicianId; }
+    public Long getServiceId() { return serviceId; }
+    public void setServiceId(Long serviceId) { this.serviceId = serviceId; }
 }

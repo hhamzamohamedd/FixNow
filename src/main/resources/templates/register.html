@@ -79,11 +79,11 @@
             </div>
             <div class="field">
                 <label for="customer-phone">Phone number</label>
-                <input id="customer-phone" name="phone" type="tel" autocomplete="tel" placeholder="11-digit phone number" pattern="01[0-9]{9}" title="Enter 11 digits starting with 01" required>
+                <input id="customer-phone" name="phone" type="tel" autocomplete="tel" placeholder="01XXXXXXXXXX" pattern="01[0-9]{9}" title="Enter digits starting with 01" required>
             </div>
             <div class="field">
                 <label for="customer-password">Password</label>
-                <input id="customer-password" name="password" type="password" autocomplete="new-password" placeholder="Create a password" required>
+                <input id="customer-password" name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Create a password" required>
                 <button class="btn-soft" type="button" data-password-toggle="#customer-password">Show</button>
             </div>
 
@@ -108,8 +108,12 @@
                 <input id="tech-email" name="email" type="email" autocomplete="email" placeholder="technician@example.com" required>
             </div>
             <div class="field">
+                <label for="tech-password">Password</label>
+                <input id="tech-password" name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Create a password" required>
+            </div>
+            <div class="field">
                 <label for="tech-phone">Phone number</label>
-                <input id="tech-phone" name="phone" type="tel" autocomplete="tel" placeholder="11-digit phone number" pattern="01[0-9]{9}" title="Enter 11 digits starting with 01" required>
+                <input id="tech-phone" name="phone" type="tel" autocomplete="tel" placeholder="01XXXXXXXXXX" pattern="01[0-9]{9}" title="Enter digits starting with 01" required>
             </div>
             <fieldset class="field profession-control">
                 <legend>What is your profession?</legend>

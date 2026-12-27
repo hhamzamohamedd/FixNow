@@ -25,4 +25,12 @@ public class PricingService {
         };
         return base.multiply(multiplier).setScale(2, RoundingMode.HALF_UP);
     }
+    public BigDecimal quote(BigDecimal base, String urgency) {
+        BigDecimal multiplier = switch (urgency == null ? "NORMAL" : urgency.toUpperCase()) {
+            case "URGENT" -> BigDecimal.valueOf(1.25);
+            case "EMERGENCY" -> BigDecimal.valueOf(1.50);
+            default -> BigDecimal.ONE;
+        };
+        return base.multiply(multiplier).setScale(2, RoundingMode.HALF_UP);
+    }
 }

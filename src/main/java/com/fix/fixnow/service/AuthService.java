@@ -40,6 +40,9 @@ public class AuthService {
 
     @Transactional
     public User register(User user, String technicianSkill, String technicianDescription) {
+        if (user.getPassword() == null || user.getPassword().length() < 8) {
+            throw new BadRequestException("Password must be at least 8 characters");
+        }
         if (userRepo.findByEmail(user.getEmail()).isPresent()) {     //find el email mawgod wala la
             throw new BadRequestException("Email already exists");
         }

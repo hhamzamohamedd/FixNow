@@ -11,7 +11,7 @@
  <p class="form-message form-message-error" th:if="${errorMessage}" th:text="${errorMessage}"></p>
  <form class="form-panel form-grid" method="post" th:action="@{/profile}">
   <label>Name<input name="name" required maxlength="100" th:value="${technician?.pendingName ?: (technician?.name ?: user.name)}"></label>
-  <label>Egyptian mobile number<input name="phone" required pattern="^\+20[0-9]{10}$" maxlength="13" placeholder="+201012345678" th:value="${user.pendingPhone ?: user.phone}"></label>
+  <label>Egyptian mobile number<input name="phone" required pattern="^01[0-9]{9}$" maxlength="11" placeholder="01XXXXXXXXXX" th:value="${user.pendingPhone ?: user.phone}"></label>
   <th:block th:if="${technician != null}">
    <label>Skill<input name="skill" maxlength="100" th:value="${technician.pendingSkill ?: technician.skill}"></label>
    <label>Bio<textarea name="description" maxlength="500" rows="4" th:text="${technician.pendingDescription ?: technician.description}"></textarea></label>

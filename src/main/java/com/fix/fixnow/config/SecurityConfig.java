@@ -33,22 +33,14 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http
-                .csrf(csrf -> csrf.requireCsrfProtectionMatcher(request ->
-                        "POST".equals(request.getMethod()) && (request.getRequestURI().startsWith(request.getContextPath() + "/admin/manage/")
-                                || request.getRequestURI().equals(request.getContextPath() + "/api/chat/read")
-                                || request.getRequestURI().startsWith(request.getContextPath() + "/technician/warnings/")
-                                || (request.getContentType() != null && request.getContentType().toLowerCase(java.util.Locale.ROOT).startsWith("multipart/")
-                                    && request.getRequestURI().substring(request.getContextPath().length())
-                                        .matches("/(api/chat/send|customer/request/new)/?"))
-                                || (request.getRequestURI().substring(request.getContextPath().length())
-                                    .matches("/customer/request/[0-9]+/payment/?")))))
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/payment/paymob/callback"))
                 .headers(h -> h.frameOptions(f -> f.sameOrigin()))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
 
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/", "/login", "/register", "/access-denied", "/error",
-                                "/css/**", "/js/**", "/images/fixnow.jpg", "/h2-console/**", "/payment/paymob/callback"
+                                "/css/**", "/js/**", "/images/fixnow.jpg", "/payment/paymob/callback"
                         ).permitAll()
 
                         .requestMatchers(HttpMethod.POST, "/login", "/register", "/api/auth/register", "/api/auth/login").permitAll()

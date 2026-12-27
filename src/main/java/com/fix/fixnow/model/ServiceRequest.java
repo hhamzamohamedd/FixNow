@@ -11,6 +11,9 @@ import java.math.BigDecimal;
 @Entity
 @Table(name = "service_requests")
 public class ServiceRequest extends PhotoOwner {
+    @Transient private BigDecimal selectedServiceBasePrice;
+    public BigDecimal getSelectedServiceBasePrice() { return selectedServiceBasePrice; }
+    public void setSelectedServiceBasePrice(BigDecimal price) { selectedServiceBasePrice = price; }
     private Boolean chatBlocked;
 
     public boolean isChatBlocked() { return Boolean.TRUE.equals(chatBlocked); }
@@ -25,6 +28,7 @@ public class ServiceRequest extends PhotoOwner {
     public static final String ACCEPTED = "ACCEPTED";
     public static final String ASSIGNED = "ASSIGNED";
     public static final String COMPLETED = "COMPLETED";
+    public static final String CANCELLED = "CANCELLED";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -36,7 +40,7 @@ public class ServiceRequest extends PhotoOwner {
 
     // NOTE: Migrate to an enum after services/repositories/templates stop depending on String status values.
     @NotBlank
-    @Pattern(regexp = "PAYMENT_DUE|DEPOSIT_DUE|PENDING|ACCEPTED|ASSIGNED|COMPLETED")
+    @Pattern(regexp = "PAYMENT_DUE|DEPOSIT_DUE|PENDING|ACCEPTED|ASSIGNED|COMPLETED|CANCELLED")
     private String status;
 
     @NotBlank
@@ -282,6 +286,19 @@ public class ServiceRequest extends PhotoOwner {
 
     public String getUrgency() { return urgency; }
     public void setUrgency(String urgency) { this.urgency = urgency; }
+
+    public boolean canBeCancelled() {
+        return !ACCEPTED.equals(status) && !COMPLETED.equals(status) && !CANCELLED.equals(status)
+                && depositDate == null && paidDate == null;
+    }
+
+    public void cancel() {
+        if (!canBeCancelled()) throw new IllegalStateException("This request can no longer be cancelled");
+        clearCheckout();
+        status = CANCELLED;
+        paymentStatus = "CANCELLED";
+        offerDeadline = null;
+    }
 
     public BigDecimal getPriceEgp() { return priceEgp; }
     public void setPriceEgp(BigDecimal priceEgp) { this.priceEgp = priceEgp; }

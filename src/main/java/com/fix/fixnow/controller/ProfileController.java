@@ -14,7 +14,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 public class ProfileController {
-    private static final String PHONE = "^\\+20[0-9]{10}$";
+    private static final String PHONE = "^01[0-9]{9}$";
     private final UserRepo users;
     private final TechnicianRepo technicians;
     private final PasswordEncoder encoder;
@@ -40,7 +40,7 @@ public class ProfileController {
         name = name == null ? "" : name.strip();
         phone = phone == null ? "" : phone.strip();
         if (name.isBlank() || name.length() > 100 || !phone.matches(PHONE)) {
-            flash.addFlashAttribute("errorMessage", "Use a name and Egyptian number like +201012345678.");
+            flash.addFlashAttribute("errorMessage", "Use a name and Egyptian number like 01012345678.");
             return "redirect:/profile";
         }
         String requestedPassword = newPassword == null ? "" : newPassword;

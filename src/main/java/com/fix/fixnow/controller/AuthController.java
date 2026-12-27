@@ -1,6 +1,7 @@
 package com.fix.fixnow.controller;
 
 import com.fix.fixnow.dto.LoginDTO;
+import com.fix.fixnow.exception.BadRequestException;
 import com.fix.fixnow.model.Role;
 import com.fix.fixnow.model.User;
 import com.fix.fixnow.security.SessionAuthConstants;
@@ -28,7 +29,7 @@ public class AuthController {
         this.authService = authService;
     }
 
-    @GetMapping("/")
+    @GetMapping("/start")
     public String home(HttpSession session) {
         return redirectBySessionRole(session, "redirect:/login");
     }
@@ -61,7 +62,7 @@ public class AuthController {
             RedirectAttributes redirectAttributes
     ) {
         Role requestedRole = publicRegistrationRole(role);
-        if (isBlank(name) || isBlank(email) || isBlank(phone) || !phone.trim().matches("^01[0-9]{9}$") || isBlank(password) || requestedRole == null) {
+        if (isBlank(name) || isBlank(email) || isBlank(phone) || !phone.trim().matches("^01[0-9]{9}$") || isBlank(password) || password.length() < 8 || requestedRole == null) {
             redirectAttributes.addFlashAttribute("errorMessage", "Please complete all registration fields correctly.");
             return "redirect:/register?error";
         }
@@ -86,6 +87,14 @@ public class AuthController {
             session.invalidate();
             redirectAttributes.addFlashAttribute("successMessage", "Account created successfully");
             return "redirect:/login?success=registered";
+        } catch (BadRequestException ex) {
+            String message = switch (ex.getMessage()) {
+                case "Phone number already exists" -> "This phone number is already used. Please use a new phone number. / رقم الهاتف مستخدم من قبل، يرجى استخدام رقم هاتف جديد.";
+                case "Email already exists" -> "This email is already used. Please use a new email. / البريد الإلكتروني مستخدم من قبل، يرجى استخدام بريد إلكتروني جديد.";
+                default -> "Registration failed. Please check your details. / فشل التسجيل، يرجى مراجعة البيانات.";
+            };
+            redirectAttributes.addFlashAttribute("errorMessage", message);
+            return "redirect:/register?error";
         } catch (RuntimeException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", "Registration failed. Please check your details or use another email.");
             return "redirect:/register?error";

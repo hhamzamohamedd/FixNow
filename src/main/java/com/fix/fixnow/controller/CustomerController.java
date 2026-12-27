@@ -31,8 +31,9 @@ public class CustomerController {
     private final ReviewRepo reviewRepo;
     private final RequestTimelineService requestTimelineService;
     private final com.fix.fixnow.service.PricingService pricingService;
+    private final com.fix.fixnow.repository.ServiceRepo serviceRepo;
 
-    public CustomerController(CustomerService customerService, ServiceRequestRepo serviceRequestRepo, UserRepo userRepo, TechnicianPresence presence, ReviewRepo reviewRepo, RequestTimelineService requestTimelineService, com.fix.fixnow.service.PricingService pricingService) {
+    public CustomerController(CustomerService customerService, ServiceRequestRepo serviceRequestRepo, UserRepo userRepo, TechnicianPresence presence, ReviewRepo reviewRepo, RequestTimelineService requestTimelineService, com.fix.fixnow.service.PricingService pricingService, com.fix.fixnow.repository.ServiceRepo serviceRepo) {
         this.customerService = customerService;
         this.serviceRequestRepo = serviceRequestRepo;
         this.userRepo = userRepo;
@@ -40,6 +41,7 @@ public class CustomerController {
         this.reviewRepo = reviewRepo;
         this.requestTimelineService = requestTimelineService;
         this.pricingService = pricingService;
+        this.serviceRepo = serviceRepo;
     }
 
     @GetMapping("/api/customer/accepted-requests")
@@ -102,7 +104,10 @@ public class CustomerController {
     }
 
     @GetMapping("/customer/request/new")
-    public String createRequestPage() {
+    public String createRequestPage(Model model) {
+        var categoryServices = new java.util.LinkedHashMap<String, com.fix.fixnow.model.Service>();
+        serviceRepo.findByAvailableTrueOrderByNameAsc().forEach(service -> categoryServices.putIfAbsent(service.getCategory(), service));
+        model.addAttribute("catalogServices", categoryServices.values());
         return "createRequest";
     }
 
@@ -193,6 +198,25 @@ public class CustomerController {
         return "addReview";
     }
 
+    @PostMapping("/customer/request/{id}/cancel")
+    @org.springframework.transaction.annotation.Transactional
+    public String cancelRequest(@PathVariable Long id, HttpSession session, RedirectAttributes flash) {
+        Long userId = currentUserId(session);
+        if (userId == null) return "redirect:/login";
+        ServiceRequest request = serviceRequestRepo.findById(id).orElse(null);
+        if (request == null || request.getUser() == null || !userId.equals(request.getUser().getId())) {
+            return "redirect:/access-denied";
+        }
+        if (!request.canBeCancelled()) {
+            flash.addFlashAttribute("errorMessage", "This request can no longer be cancelled.");
+            return "redirect:/customer/request/" + id;
+        }
+        request.cancel();
+        serviceRequestRepo.save(request);
+        flash.addFlashAttribute("successMessage", "Request cancelled successfully.");
+        return "redirect:/customer/dashboard";
+    }
+
     @PostMapping("/customer/request/new")
     public String createRequest(@ModelAttribute ServiceRequestDTO dto, HttpSession session, RedirectAttributes redirectAttributes,
                                 @RequestParam(required = false) List<org.springframework.web.multipart.MultipartFile> photos) {
@@ -216,6 +240,14 @@ public class CustomerController {
         request.setCategory(dto.getCategory().trim());
         request.setLocation(dto.getLocation().trim());
         request.setUrgency(dto.getUrgency().trim());
+        var selected = serviceRepo.findByAvailableTrueOrderByNameAsc().stream()
+                .filter(service -> service.getCategory().equalsIgnoreCase(request.getCategory()))
+                .findFirst().orElse(null);
+        if (selected == null) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Please choose an available service category.");
+            return "redirect:/customer/request/new?error=service_unavailable";
+        }
+        request.setSelectedServiceBasePrice(selected.getBasePrice());
         request.setUser(optionalUser.get());
 
         try {
