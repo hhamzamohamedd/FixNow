@@ -80,11 +80,15 @@ public class AdminController {
         model.addAttribute("accounts", accounts);
         model.addAttribute("moderationHistory", moderation.findAllByOrderByIdDesc());
         model.addAttribute("usersCount", accounts.size());
-        model.addAttribute("profiles", technicianRepo.findAll().stream()
-                .filter(t -> t.getUser() != null)
+        // Old databases can hold technician rows whose user account was deleted; skip those.
+        var accountIds = accounts.stream().map(u -> u.getId()).collect(Collectors.toSet());
+        var technicians = technicianRepo.findAll().stream()
+                .filter(t -> t.getUser() != null && accountIds.contains(t.getUser().getId()))
+                .toList();
+        model.addAttribute("profiles", technicians.stream()
                 .collect(Collectors.toMap(t -> t.getUser().getId(), t -> t)));
-        model.addAttribute("pendingProfiles", technicianRepo.findAll().stream()
-                .filter(t -> t.getUser() != null && (t.getPendingName() != null || t.getPendingSkill() != null
+        model.addAttribute("pendingProfiles", technicians.stream()
+                .filter(t -> (t.getPendingName() != null || t.getPendingSkill() != null
                         || t.getPendingDescription() != null || t.getUser().getPendingName() != null
                         || t.getUser().getPendingPhone() != null)).toList());
         model.addAttribute("techniciansCount", technicianRepo.count());

@@ -12,3 +12,7 @@ ALTER TABLE IF EXISTS service_requests ADD COLUMN IF NOT EXISTS payout_deduction
 ALTER TABLE IF EXISTS service_requests ADD COLUMN IF NOT EXISTS payout_deduction_amount DECIMAL(10,2);
 ALTER TABLE IF EXISTS service_requests ADD COLUMN IF NOT EXISTS payout_deduction_reason VARCHAR(500);
 ALTER TABLE IF EXISTS service_requests ADD COLUMN IF NOT EXISTS payout_approved BOOLEAN DEFAULT FALSE;
+UPDATE service_requests SET payment_status = 'UNPAID' WHERE payment_status IS NULL;
+UPDATE service_requests SET payout_approved = FALSE WHERE payout_approved IS NULL;
+UPDATE technicians SET available = TRUE WHERE available IS NULL;
+UPDATE technicians SET rating = 0 WHERE rating IS NULL;

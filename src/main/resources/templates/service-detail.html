@@ -1,1 +1,27 @@
-<!doctype html><html lang="en" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><title th:text="${service.name}"></title><link rel="stylesheet" th:href="@{/css/fixnow-theme.css}"></head><body><main class="page-shell section-stack"><article class="hero-panel"><p class="eyebrow" th:text="${service.category}"></p><h1 th:text="${service.name}"></h1><p class="lead" th:text="${service.description}"></p><h2 th:text="${service.basePrice + ' EGP'}"></h2><a class="btn" href="/login">Sign in to book</a><a class="btn-soft" href="/catalog">Back to catalog</a></article></main></body></html>
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service - FixNow</title>
+    <link rel="stylesheet" th:href="@{/css/fixnow-theme.css}">
+</head>
+<body>
+<div th:replace="~{layout/topbar-core :: topbarCore('public')}"></div>
+<main class="page-shell section-stack">
+    <article class="hero-panel section-stack">
+        <img class="detail-image" th:src="@{${#strings.isEmpty(service.image) ? '/images/services/general.svg' : service.image}}" alt="">
+        <p class="eyebrow" th:text="${service.category == 'AC_REPAIR' ? 'AC Repair' : #strings.capitalize(#strings.toLowerCase(#strings.replace(service.category,'_',' ')))}"></p>
+        <h1 th:text="${service.name}"></h1>
+        <p class="lead" th:text="${service.description}"></p>
+        <p class="price" th:text="${'From ' + service.basePrice + ' EGP'}"></p>
+        <div class="button-row">
+            <a class="btn" th:if="${currentUserEmail == null}" href="/login">Sign in to book</a>
+            <a class="btn" th:if="${currentUserRole == 'CUSTOMER'}" href="/customer/request/new">Book now</a>
+            <a class="btn-soft" href="/catalog">Back to catalog</a>
+        </div>
+    </article>
+</main>
+<script th:src="@{/js/fixnow-ui.js}"></script>
+</body>
+</html>

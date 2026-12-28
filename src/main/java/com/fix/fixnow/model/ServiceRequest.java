@@ -101,12 +101,12 @@ public class ServiceRequest extends PhotoOwner {
 
     public BigDecimal getHeldAmount() {
         if (isPayoutOnHold()) return getTransferDue();
-        if (!isPaymentHeld()) return BigDecimal.ZERO;
+        if (!isPaymentHeld() || priceEgp == null) return BigDecimal.ZERO;
         return "DEPOSIT_PAID".equals(paymentStatus) ? getDeposit() : priceEgp;
     }
 
     public BigDecimal getRefundAmount() {
-        if (!"REFUND_PENDING".equals(paymentStatus)) return BigDecimal.ZERO;
+        if (!"REFUND_PENDING".equals(paymentStatus) || priceEgp == null) return BigDecimal.ZERO;
         return paidDate != null ? priceEgp : getDeposit();
     }
 
@@ -231,6 +231,7 @@ public class ServiceRequest extends PhotoOwner {
     }
 
     public BigDecimal getBalance() {
+        if (priceEgp == null) return BigDecimal.ZERO;
         return depositDate == null ? priceEgp : priceEgp.subtract(getDeposit());
     }
 

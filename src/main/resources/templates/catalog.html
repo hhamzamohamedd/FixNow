@@ -1,1 +1,54 @@
-<!doctype html><html lang="en" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><title>Catalog</title><link rel="stylesheet" th:href="@{/css/fixnow-theme.css}"></head><body><main class="page-shell section-stack"><h1>Services</h1><form method="get" action="/catalog" class="form-panel"><input name="q" th:value="${q}" placeholder="Search services"><select name="category"><option value="">All categories</option><option>PLUMBING</option><option>ELECTRICITY</option><option>AC_REPAIR</option><option>LOCKSMITH</option><option>APPLIANCE</option><option>GENERAL</option></select><select name="sort"><option value="name">Name</option><option value="price">Price: low to high</option></select><button class="btn" type="submit">Search</button></form><div class="card-grid"><article class="form-panel" th:each="service : ${services}"><h2 th:text="${service.name}"></h2><p th:text="${service.description}"></p><p th:text="${service.basePrice + ' EGP'}"></p><a class="btn" th:href="@{/catalog/{id}(id=${service.id})}">Details</a></article></div></main></body></html>
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Services - FixNow</title>
+    <link rel="stylesheet" th:href="@{/css/fixnow-theme.css}">
+</head>
+<body>
+<div th:replace="~{layout/topbar-core :: topbarCore('public')}"></div>
+<main class="page-shell section-stack">
+    <div class="button-row">
+        <a class="btn-soft" href="/">Home</a>
+        <a class="btn-soft" th:if="${currentUserEmail == null}" href="/login">Sign in</a>
+        <a class="btn-soft" th:if="${currentUserEmail != null}" href="/start">My dashboard</a>
+    </div>
+    <section class="hero-panel">
+        <p class="eyebrow">Service catalog</p>
+        <h1>What needs fixing?</h1>
+        <p class="lead">Compare starting prices and pick the service you need.</p>
+        <form class="catalog-search" method="get" th:action="@{/catalog}">
+            <input type="search" name="q" th:value="${q}" placeholder="Search services" aria-label="Search services">
+            <input type="hidden" name="category" th:if="${category}" th:value="${category}">
+            <select name="sort" aria-label="Sort">
+                <option value="name" th:selected="${sort == 'name'}">Name</option>
+                <option value="price" th:selected="${sort == 'price'}">Price: low to high</option>
+            </select>
+            <button class="btn" type="submit">Search</button>
+        </form>
+    </section>
+    <nav class="chips" aria-label="Categories">
+        <a class="chip" th:classappend="${#strings.isEmpty(category)} ? 'is-active'" th:href="@{/catalog(q=${q},sort=${sort})}">All</a>
+        <a class="chip" th:each="c : ${categories}" th:classappend="${c == category} ? 'is-active'" th:href="@{/catalog(category=${c},q=${q},sort=${sort})}" th:text="${c == 'AC_REPAIR' ? 'AC Repair' : #strings.capitalize(#strings.toLowerCase(#strings.replace(c,'_',' ')))}"></a>
+    </nav>
+    <p class="muted" th:text="|${total} services|"></p>
+    <section class="section-stack" th:each="group : ${groups}">
+        <h2 th:text="${group.key == 'AC_REPAIR' ? 'AC Repair' : #strings.capitalize(#strings.toLowerCase(#strings.replace(group.key,'_',' ')))}"></h2>
+        <div class="catalog-grid">
+        <article class="catalog-card" th:each="service : ${group.value}">
+            <img th:src="@{${#strings.isEmpty(service.image) ? '/images/services/general.svg' : service.image}}" alt="">
+            <h3 th:text="${service.name}"></h3>
+            <p class="muted" th:text="${service.description}"></p>
+            <footer>
+                <span class="price" th:text="${service.basePrice + ' EGP'}"></span>
+                <a class="btn" th:href="@{/catalog/{id}(id=${service.id})}">Details</a>
+            </footer>
+        </article>
+        </div>
+    </section>
+    <p class="muted" th:if="${total == 0}">No services match your search. <a th:href="@{/catalog}">Show all services</a></p>
+</main>
+<script th:src="@{/js/fixnow-ui.js}"></script>
+</body>
+</html>
