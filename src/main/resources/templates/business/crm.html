@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRM: Customer Relationship Management - FixNow</title>
+    <link rel="stylesheet" th:href="@{/css/fixnow-theme.css}">
+    <style>
+        .biz-table { overflow-x:auto; }
+        .biz-table table { width:100%; border-collapse:collapse; }
+        .biz-table th, .biz-table td { padding:.6rem; text-align:start; border-bottom:1px solid rgba(127,145,165,.3); }
+    </style>
+</head>
+<body>
+<div th:replace="~{layout/topbar-core :: topbarCore('admin')}"></div>
+<main class="page-shell section-stack">
+    <p class="form-message form-message-success" th:if="${successMessage}" th:text="${successMessage}"></p>
+    <p class="form-message form-message-error" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+    <h1>CRM: Customer Relationship Management</h1>
+    <p>Customer history, segments and follow-ups.</p>
+    <div class="button-row"><a class="btn" th:href="@{/admin/business/crm}">CRM</a><a class="btn-secondary" th:href="@{/admin/business/erp}">ERP</a><a class="btn-secondary" th:href="@{/admin/business/scm}">SCM</a><a class="btn-secondary" th:href="@{/admin/dashboard}">Back to dashboard</a></div>
+    <form class="form-panel form-grid" method="post" th:action="@{/admin/business/crm/notes}">
+        <h2>Add note / follow-up</h2>
+        <label>Customer<select name="customerId" required><option value="">Choose a customer</option><option th:each="c : ${customers}" th:value="${c.id()}" th:text="${c.name() + ' (' + c.email() + ')'}"></option></select></label>
+        <label>Note<textarea name="note" maxlength="500" required></textarea></label>
+        <label>Follow-up date (optional)<input type="date" name="followUp"></label>
+        <button class="btn" type="submit">Save note</button>
+    </form>
+    <section class="table-panel">
+        <h2>Open follow-ups</h2>
+        <p th:if="${#lists.isEmpty(notes)}">Nothing here yet.</p>
+        <div class="biz-table"><table>
+            <thead><tr><th>Customer</th><th>Note</th><th>Added</th><th>Follow up on</th><th></th></tr></thead>
+            <tbody>
+                <tr th:each="n : ${notes}">
+                    <td th:text="${names[n.customerId] ?: 'Deleted account'}"></td>
+                    <td th:text="${n.note}"></td>
+                    <td th:text="${n.createdOn}"></td>
+                    <td><span th:text="${n.followUpOn ?: '-'}"></span> <span class="status-badge status-alert" th:if="${n.followUpOn != null and !n.followUpOn.isAfter(today)}">Due</span></td>
+                    <td><form method="post" th:action="@{/admin/business/crm/notes/{id}/done(id=${n.id})}"><button class="btn-secondary" type="submit">Done</button></form></td>
+                </tr>
+            </tbody>
+        </table></div>
+    </section>
+    <section class="table-panel">
+        <h2>Customers</h2>
+        <p th:if="${#lists.isEmpty(customers)}">Nothing here yet.</p>
+        <div class="biz-table"><table>
+            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Orders</th><th>Spent (EGP)</th><th>Last order</th><th>Avg. rating given</th><th>Segment</th></tr></thead>
+            <tbody>
+                <tr th:each="c : ${customers}">
+                    <td th:text="${c.name()}"></td><td th:text="${c.email()}"></td><td th:text="${c.phone() ?: '-'}"></td>
+                    <td th:text="${c.orders()}"></td><td th:text="${c.spent()}"></td><td th:text="${c.lastOrder() ?: '-'}"></td>
+                    <td th:text="${c.rating()}"></td><td><span class="status-badge status-waiting" th:text="${c.segment()}"></span></td>
+                </tr>
+            </tbody>
+        </table></div>
+    </section>
+    <p>Lead: no paid order. Active: 1 order. Loyal: 2 or more. At risk: no order in 90 days.</p>
+</main>
+<div th:replace="~{layout/base-footer :: baseFooter}"></div>
+<script th:src="@{/js/fixnow-ui.js}"></script>
+</body>
+</html>

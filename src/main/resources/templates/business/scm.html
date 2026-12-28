@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCM: Supply Chain Management - FixNow</title>
+    <link rel="stylesheet" th:href="@{/css/fixnow-theme.css}">
+    <style>
+        .biz-table { overflow-x:auto; }
+        .biz-table table { width:100%; border-collapse:collapse; }
+        .biz-table th, .biz-table td { padding:.6rem; text-align:start; border-bottom:1px solid rgba(127,145,165,.3); }
+    </style>
+</head>
+<body>
+<div th:replace="~{layout/topbar-core :: topbarCore('admin')}"></div>
+<main class="page-shell section-stack">
+    <p class="form-message form-message-success" th:if="${successMessage}" th:text="${successMessage}"></p>
+    <p class="form-message form-message-error" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+    <h1>SCM: Supply Chain Management</h1>
+    <p>Suppliers, spare parts, purchases and usage on jobs.</p>
+    <div class="button-row"><a class="btn-secondary" th:href="@{/admin/business/crm}">CRM</a><a class="btn-secondary" th:href="@{/admin/business/erp}">ERP</a><a class="btn" th:href="@{/admin/business/scm}">SCM</a><a class="btn-secondary" th:href="@{/admin/dashboard}">Back to dashboard</a></div>
+    <div class="grid grid-2">
+    <form class="form-panel form-grid" method="post" th:action="@{/admin/business/scm/suppliers}">
+        <h2>Add supplier</h2>
+        <label>Name<input name="name" maxlength="120" required></label>
+        <label>Phone<input name="phone" maxlength="30"></label>
+        <button class="btn" type="submit">Add supplier</button>
+    </form>
+    <form class="form-panel form-grid" method="post" th:action="@{/admin/business/scm/parts}">
+        <h2>Add spare part</h2>
+        <label>Name<input name="name" maxlength="120" required></label>
+        <label>Supplier<select name="supplierId"><option value="">None</option><option th:each="s : ${suppliers}" th:value="${s.id}" th:text="${s.name}"></option></select></label>
+        <label>Unit cost (EGP)<input type="number" name="unitCost" min="0.01" max="1000000" step="0.01" required></label>
+        <label>Reorder when stock reaches<input type="number" name="reorderLevel" min="0" value="5" required></label>
+        <button class="btn" type="submit">Add part</button>
+    </form>
+    <form class="form-panel form-grid" method="post" th:action="@{/admin/business/scm/purchase}">
+        <h2>Buy stock</h2>
+        <label>Part<select name="partId" required><option value="">Choose a part</option><option th:each="p : ${parts}" th:value="${p.id}" th:text="${p.name + ' (' + p.stock + ' in stock)'}"></option></select></label>
+        <label>Quantity<input type="number" name="quantity" min="1" max="100000" required></label>
+        <label>Unit cost (EGP)<input type="number" name="unitCost" min="0.01" max="1000000" step="0.01" required></label>
+        <button class="btn" type="submit">Receive stock</button>
+    </form>
+    <form class="form-panel form-grid" method="post" th:action="@{/admin/business/scm/use}">
+        <h2>Use part on a job</h2>
+        <label>Part<select name="partId" required><option value="">Choose a part</option><option th:each="p : ${parts}" th:value="${p.id}" th:text="${p.name + ' (' + p.stock + ' in stock)'}"></option></select></label>
+        <label>Quantity<input type="number" name="quantity" min="1" max="100000" required></label>
+        <label>Job<select name="requestId" required><option value="">Choose a job</option><option th:each="j : ${jobs}" th:value="${j.id}" th:text="${'#' + j.id + ' ' + j.category + ' - ' + j.status}"></option></select></label>
+        <button class="btn" type="submit">Record usage</button>
+    </form>
+    </div>
+    <section class="table-panel">
+        <h2>Inventory</h2>
+        <p th:if="${#lists.isEmpty(parts)}">Nothing here yet.</p>
+        <div class="biz-table"><table>
+            <thead><tr><th>Part</th><th>Supplier</th><th>Unit cost</th><th>Stock</th><th>Reorder level</th><th>Status</th></tr></thead>
+            <tbody>
+                <tr th:each="p : ${parts}">
+                    <td th:text="${p.name}"></td><td th:text="${p.supplierId != null ? supplierNames[p.supplierId] : '-'}"></td>
+                    <td th:text="${p.unitCost}"></td><td th:text="${p.stock}"></td><td th:text="${p.reorderLevel}"></td>
+                    <td><span class="status-badge" th:classappend="${p.lowStock} ? 'status-alert' : 'status-done'" th:text="${p.lowStock} ? 'Reorder' : 'OK'"></span></td>
+                </tr>
+            </tbody>
+        </table></div>
+    </section>
+    <section class="table-panel">
+        <h2>Stock movements (last 50)</h2>
+        <p th:if="${#lists.isEmpty(movements)}">Nothing here yet.</p>
+        <div class="biz-table"><table>
+            <thead><tr><th>Date</th><th>Part</th><th>Type</th><th>Quantity</th><th>Total (EGP)</th><th>Job</th></tr></thead>
+            <tbody>
+                <tr th:each="m : ${movements}">
+                    <td th:text="${m.movedOn}"></td><td th:text="${m.partName}"></td><td th:text="${m.kind == 'IN' ? 'Purchased' : 'Used'}"></td>
+                    <td th:text="${m.quantity}"></td><td th:text="${m.total}"></td><td th:text="${m.requestId != null ? '#' + m.requestId : '-'}"></td>
+                </tr>
+            </tbody>
+        </table></div>
+    </section>
+
+</main>
+<div th:replace="~{layout/base-footer :: baseFooter}"></div>
+<script th:src="@{/js/fixnow-ui.js}"></script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ERP: Enterprise Resource Planning - FixNow</title>
+    <link rel="stylesheet" th:href="@{/css/fixnow-theme.css}">
+    <style>
+        .biz-table { overflow-x:auto; }
+        .biz-table table { width:100%; border-collapse:collapse; }
+        .biz-table th, .biz-table td { padding:.6rem; text-align:start; border-bottom:1px solid rgba(127,145,165,.3); }
+    </style>
+</head>
+<body>
+<div th:replace="~{layout/topbar-core :: topbarCore('admin')}"></div>
+<main class="page-shell section-stack">
+    <p class="form-message form-message-success" th:if="${successMessage}" th:text="${successMessage}"></p>
+    <p class="form-message form-message-error" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+    <h1>ERP: Enterprise Resource Planning</h1>
+    <p>Finance, inventory and staff in one report.</p>
+    <div class="button-row"><a class="btn-secondary" th:href="@{/admin/business/crm}">CRM</a><a class="btn" th:href="@{/admin/business/erp}">ERP</a><a class="btn-secondary" th:href="@{/admin/business/scm}">SCM</a><a class="btn-secondary" th:href="@{/admin/dashboard}">Back to dashboard</a></div>
+    <form class="form-panel form-grid" method="get" th:action="@{/admin/business/erp}">
+        <label>From<input type="date" name="from" th:value="${from}" required></label>
+        <label>To<input type="date" name="to" th:value="${to}" required></label>
+        <button class="btn" type="submit">Show report</button>
+    </form>
+    <h2>Finance (selected dates)</h2>
+    <section class="stats-row">
+        <article class="stat-card"><div><strong th:text="${report.collected()}">0</strong><span>Collected (EGP)</span></div></article>
+        <article class="stat-card"><div><strong th:text="${report.commission()}">0</strong><span>Commission earned</span></div></article>
+        <article class="stat-card"><div><strong th:text="${report.technicianNet()}">0</strong><span>Technicians net</span></div></article>
+        <article class="stat-card"><div><strong th:text="${report.purchases()}">0</strong><span>Parts purchased</span></div></article>
+        <article class="stat-card"><div><strong th:text="${report.partsUsed()}">0</strong><span>Parts used on jobs</span></div></article>
+        <article class="stat-card"><div><strong th:text="${report.result()}">0</strong><span>Commission minus parts used</span></div></article>
+    </section>
+    <h2>Current position</h2>
+    <section class="stats-row">
+        <article class="stat-card"><div><strong th:text="${report.payoutsDue()}">0</strong><span>Payouts due</span></div></article>
+        <article class="stat-card"><div><strong th:text="${report.held()}">0</strong><span>Money held</span></div></article>
+        <article class="stat-card"><div><strong th:text="${report.stockValue()}">0</strong><span>Stock value</span></div></article>
+        <article class="stat-card"><div><strong th:text="${report.lowStock()}">0</strong><span>Low-stock parts</span></div></article>
+    </section>
+    <section class="table-panel">
+        <h2>Human resources: technicians</h2>
+        <p th:if="${#lists.isEmpty(report.technicians())}">Nothing here yet.</p>
+        <div class="biz-table"><table>
+            <thead><tr><th>Name</th><th>Skill</th><th>Paid jobs completed</th><th>Earned (EGP)</th><th>Rating</th><th>Status</th></tr></thead>
+            <tbody>
+                <tr th:each="t : ${report.technicians()}">
+                    <td th:text="${t.name()}"></td><td th:text="${t.skill()}"></td><td th:text="${t.completedJobs()}"></td>
+                    <td th:text="${t.earned()}"></td><td th:text="${t.rating()}"></td><td th:text="${t.available() ? 'Available' : 'Busy / off'}"></td>
+                </tr>
+            </tbody>
+        </table></div>
+    </section>
+
+</main>
+<div th:replace="~{layout/base-footer :: baseFooter}"></div>
+<script th:src="@{/js/fixnow-ui.js}"></script>
+</body>
+</html>
