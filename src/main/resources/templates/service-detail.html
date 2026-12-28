@@ -17,7 +17,7 @@
         <p class="price" th:text="${'From ' + service.basePrice + ' EGP'}"></p>
         <div class="button-row">
             <a class="btn" th:if="${currentUserEmail == null}" href="/login">Sign in to book</a>
-            <a class="btn" th:if="${currentUserRole == 'CUSTOMER'}" href="/customer/request/new">Book now</a>
+            <a class="btn" th:if="${currentUserRole == 'CUSTOMER'}" th:href="@{/customer/request/new(service=${service.id})}">Book now</a>
             <a class="btn-soft" href="/catalog">Back to catalog</a>
         </div>
     </article>

@@ -87,7 +87,7 @@ public class CustomerAssistantController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Session expired"));
         ServiceRequest serviceRequest = new ServiceRequest();
         serviceRequest.setDescription(request.description().trim());
-        serviceRequest.setCategory(request.category().trim());
+        serviceRequest.setCategory(com.fix.fixnow.model.ServiceCategory.codeOf(request.category()));
         serviceRequest.setLocation(request.location().trim());
         serviceRequest.setUrgency(request.urgency().trim());
         serviceRequest.setUser(user);

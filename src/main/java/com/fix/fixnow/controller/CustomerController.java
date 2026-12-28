@@ -3,6 +3,7 @@ package com.fix.fixnow.controller;
 import com.fix.fixnow.dto.ReviewDTO;
 import com.fix.fixnow.dto.ServiceRequestDTO;
 import com.fix.fixnow.model.Review;
+import com.fix.fixnow.model.ServiceCategory;
 import com.fix.fixnow.model.ServiceRequest;
 import com.fix.fixnow.model.User;
 import com.fix.fixnow.repository.ReviewRepo;
@@ -107,10 +108,20 @@ public class CustomerController {
     }
 
     @GetMapping("/customer/request/new")
-    public String createRequestPage(Model model) {
-        var categoryServices = new java.util.LinkedHashMap<String, com.fix.fixnow.model.Service>();
-        serviceRepo.findByAvailableTrueOrderByNameAsc().forEach(service -> categoryServices.putIfAbsent(service.getCategory(), service));
-        model.addAttribute("catalogServices", categoryServices.values());
+    public String createRequestPage(@RequestParam(required = false) Long service, Model model) {
+        var available = serviceRepo.findByAvailableTrueOrderByNameAsc();
+        var categories = java.util.Arrays.stream(ServiceCategory.values())
+                .map(category -> new CategoryChoice(category.name(), category.getLabel(),
+                        pricingService.quote(category.name(), "NORMAL"),
+                        available.stream().filter(item -> ServiceCategory.codeOf(item.getCategory()).equals(category.name())).toList()))
+                .filter(choice -> !choice.items().isEmpty())
+                .toList();
+        model.addAttribute("categories", categories);
+        // Set when the customer arrives from a catalog item's "Book now" button.
+        available.stream().filter(item -> item.getId().equals(service)).findFirst().ifPresent(item -> {
+            model.addAttribute("selectedServiceId", item.getId());
+            model.addAttribute("selectedCategory", ServiceCategory.codeOf(item.getCategory()));
+        });
         return "createRequest";
     }
 
@@ -233,7 +244,8 @@ public class CustomerController {
 
     @PostMapping("/customer/request/new")
     public String createRequest(@ModelAttribute ServiceRequestDTO dto, HttpSession session, RedirectAttributes redirectAttributes,
-                                @RequestParam(required = false) List<org.springframework.web.multipart.MultipartFile> photos) {
+                                @RequestParam(required = false) List<org.springframework.web.multipart.MultipartFile> photos,
+                                @RequestParam(required = false) Long serviceId) {
         Long userId = currentUserId(session);
         if (userId == null) {
             return "redirect:/login";
@@ -254,14 +266,31 @@ public class CustomerController {
         request.setCategory(dto.getCategory().trim());
         request.setLocation(dto.getLocation().trim());
         request.setUrgency(dto.getUrgency().trim());
-        var selected = serviceRepo.findByAvailableTrueOrderByNameAsc().stream()
-                .filter(service -> service.getCategory().equalsIgnoreCase(request.getCategory()))
-                .findFirst().orElse(null);
-        if (selected == null) {
+        String category = ServiceCategory.find(request.getCategory()).map(Enum::name).orElse("");
+        var items = serviceRepo.findByAvailableTrueOrderByNameAsc().stream()
+                .filter(service -> ServiceCategory.codeOf(service.getCategory()).equals(category))
+                .toList();
+        if (items.isEmpty()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Please choose an available service category.");
             return "redirect:/customer/request/new?error=service_unavailable";
         }
-        request.setSelectedServiceBasePrice(selected.getBasePrice());
+        request.setCategory(category);
+        // The specific item is optional. Without one, the standard category price applies.
+        if (serviceId != null) {
+            var item = items.stream().filter(service -> service.getId().equals(serviceId)).findFirst().orElse(null);
+            if (item == null) {
+                redirectAttributes.addFlashAttribute("errorMessage", "That item does not belong to the chosen category.");
+                return "redirect:/customer/request/new?error=service_unavailable";
+            }
+            // The item name goes in front of the description so the technician sees it.
+            String description = item.getName() + ": " + request.getDescription();
+            if (description.length() > 255) {
+                redirectAttributes.addFlashAttribute("errorMessage", "Please shorten the description.");
+                return "redirect:/customer/request/new?error=invalid_request";
+            }
+            request.setDescription(description);
+            request.setSelectedServiceBasePrice(item.getBasePrice());
+        }
         request.setUser(optionalUser.get());
 
         try {
@@ -323,6 +352,10 @@ public class CustomerController {
             redirectAttributes.addFlashAttribute("errorMessage", "Could not submit review. Please try again.");
             return "redirect:/customer/dashboard?error=review_failed";
         }
+    }
+
+    public record CategoryChoice(String code, String label, java.math.BigDecimal price,
+                                 List<com.fix.fixnow.model.Service> items) {
     }
 
     private Long currentUserId(HttpSession session) {

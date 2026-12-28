@@ -13,7 +13,10 @@
   <label>Name<input name="name" required maxlength="100" th:value="${technician?.pendingName ?: (technician?.name ?: user.name)}"></label>
   <label>Egyptian mobile number<input name="phone" required pattern="^01[0-9]{9}$" maxlength="11" placeholder="01XXXXXXXXXX" th:value="${user.pendingPhone ?: user.phone}"></label>
   <th:block th:if="${technician != null}">
-   <label>Skill<input name="skill" maxlength="100" th:value="${technician.pendingSkill ?: technician.skill}"></label>
+   <label th:with="current=${technician.pendingSkill ?: technician.skill}">Skill<select name="skill">
+    <option th:unless="${ {'Plumbing','Electricity','AC Repair','Locksmith','Appliance Repair','General Maintenance'}.contains(current) }" th:value="${current}" th:text="${current}" selected></option>
+    <option th:each="s : ${ {'Plumbing','Electricity','AC Repair','Locksmith','Appliance Repair','General Maintenance'} }" th:value="${s}" th:text="${s}" th:selected="${s == current}"></option>
+   </select></label>
    <label>Bio<textarea name="description" maxlength="500" rows="4" th:text="${technician.pendingDescription ?: technician.description}"></textarea></label>
   </th:block>
   <hr><h2>Change password</h2><p class="muted">Leave the new password empty to keep it unchanged.</p>

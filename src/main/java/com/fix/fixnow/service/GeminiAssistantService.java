@@ -27,7 +27,8 @@ public class GeminiAssistantService {
             When the customer asks to create, submit, or request a technician, start the service-request
             flow and collect the four required fields. You may prepare a service-request draft when the
             customer has supplied all four fields:
-            description, category, location, and urgency. Ask for any missing field. When all fields
+            description, category, location, and urgency. The category must be one of PLUMBING,
+            ELECTRICITY, AC_REPAIR, LOCKSMITH, APPLIANCE or GENERAL. Ask for any missing field. When all fields
             are known, include exactly one final line in this format:
             [REQUEST_DRAFT]{"description":"...","category":"...","location":"...","urgency":"..."}
             The customer will review and explicitly confirm the draft before it is created. Never claim

@@ -11,7 +11,7 @@
                 <label>Location<input name="location" required maxlength="255" th:value="${item.location}"></label>
                 <th:block th:if="${item.quoteEditable}">
                     <label>Service<select name="category">
-                        <option th:each="c : ${ {'PLUMBING','ELECTRICITY','AC_REPAIR','LOCKSMITH','APPLIANCE'} }"
+                        <option th:each="c : ${ {'PLUMBING','ELECTRICITY','AC_REPAIR','LOCKSMITH','APPLIANCE','GENERAL'} }"
                                 th:value="${c}" th:text="${c}" th:selected="${c == item.category}"></option>
                     </select></label>
                     <label>Urgency<select name="urgency">
@@ -31,7 +31,10 @@
             <th:block th:if="${kind == 'account'}">
                 <label>Name<input name="name" required maxlength="100" th:value="${item.name}"></label>
                 <label>Phone<input name="phone" maxlength="20" th:value="${item.phone}"></label>
-                <label th:if="${profiles[item.id] != null}">Skill<input name="skill" required maxlength="100" th:value="${profiles[item.id].skill}"></label>
+                <label th:if="${profiles[item.id] != null}">Skill<select name="skill" required>
+                    <option th:unless="${ {'Plumbing','Electricity','AC Repair','Locksmith','Appliance Repair','General Maintenance'}.contains(profiles[item.id].skill) }" th:value="${profiles[item.id].skill}" th:text="${profiles[item.id].skill}" selected></option>
+                    <option th:each="s : ${ {'Plumbing','Electricity','AC Repair','Locksmith','Appliance Repair','General Maintenance'} }" th:value="${s}" th:text="${s}" th:selected="${s == profiles[item.id].skill}"></option>
+                </select></label>
             </th:block>
             <div class="button-row">
                 <button class="btn" name="action" value="edit">Save changes</button>

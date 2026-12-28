@@ -1,5 +1,6 @@
 package com.fix.fixnow.service;
 
+import com.fix.fixnow.model.ServiceCategory;
 import com.fix.fixnow.model.Technician;
 import com.fix.fixnow.repository.TechnicianRepo;
 import org.springframework.stereotype.Service;
@@ -31,26 +32,9 @@ public class TechnicianMatchingService {
     }
 
     public String canonicalSkill(String value) {
-        String normalized = normalize(value);
-        if (normalized.contains("plumb")) {
-            return "plumbing";
-        }
-        if (normalized.contains("electric")) {
-            return "electricity";
-        }
-        if (normalized.equals("ac") || normalized.contains("ac repair") || normalized.contains("air condition")) {
-            return "ac repair";
-        }
-        if (normalized.contains("lock")) {
-            return "locksmith";
-        }
-        if (normalized.contains("appliance") || normalized.contains("fridge") || normalized.contains("washer")) {
-            return "appliance repair";
-        }
-        if (normalized.contains("general")) {
-            return "general maintenance";
-        }
-        return normalized;
+        return ServiceCategory.find(value)
+                .map(category -> category.getLabel().toLowerCase(Locale.ROOT))
+                .orElseGet(() -> normalize(value));
     }
 
     private String normalize(String value) {

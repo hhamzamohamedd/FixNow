@@ -13,7 +13,8 @@ public class PricingService {
             "ELECTRICITY", BigDecimal.valueOf(450),
             "AC_REPAIR", BigDecimal.valueOf(600),
             "LOCKSMITH", BigDecimal.valueOf(350),
-            "APPLIANCE", BigDecimal.valueOf(550)
+            "APPLIANCE", BigDecimal.valueOf(550),
+            "GENERAL", BigDecimal.valueOf(300)
     );
 
     public BigDecimal quote(String category, String urgency) {

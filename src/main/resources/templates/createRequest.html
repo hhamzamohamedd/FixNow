@@ -28,12 +28,25 @@
                 <p class="form-message form-message-error" th:if="${errorMessage}" th:text="${errorMessage}" role="alert"></p>
 
                 <div class="category-grid" aria-label="Service category cards">
-                    <label class="category-card" th:each="service, stat : ${catalogServices}">
-                        <input type="radio" name="category" th:value="${service.category}" th:required="${stat.first}">
-                        <span class="service-icon" th:text="${service.category.substring(0, 2)}">PL</span>
-                        <strong th:text="${service.name}">Plumbing</strong>
-                        <p class="muted" th:text="${service.description}">Leaks, sinks, drains</p>
+                    <label class="category-card" th:each="choice, stat : ${categories}">
+                        <input type="radio" name="category" th:value="${choice.code()}" th:required="${stat.first}"
+                               th:checked="${choice.code() == selectedCategory}">
+                        <span class="service-icon" th:text="${choice.code().substring(0, 2)}">PL</span>
+                        <strong th:text="${choice.label()}">Plumbing</strong>
+                        <p class="muted" th:text="|${choice.items().size()} services|">2 services</p>
                     </label>
+                </div>
+
+                <div class="field">
+                    <label for="serviceId">What needs fixing? (optional)</label>
+                    <select id="serviceId" name="serviceId">
+                        <option value="">Not listed (standard category price)</option>
+                        <optgroup th:each="choice : ${categories}" th:label="${choice.label()}" th:attr="data-category=${choice.code()}">
+                            <option th:each="item : ${choice.items()}" th:value="${item.id}"
+                                    th:text="|${item.name} - ${item.basePrice} EGP|"
+                                    th:selected="${item.id == selectedServiceId}"></option>
+                        </optgroup>
+                    </select>
                 </div>
 
                 <div class="field">
@@ -53,7 +66,7 @@
 
                 <div class="field">
                     <label for="description">Description</label>
-                    <textarea id="description" name="description" placeholder="Explain what happened, when it started, and any safety concern." required></textarea>
+                    <textarea id="description" name="description" maxlength="255" placeholder="Explain what happened, when it started, and any safety concern." required></textarea>
                 </div>
 
                 <div th:replace="~{layout/photos :: picker}"></div>
@@ -88,5 +101,6 @@
 </div>
 <script th:src="@{/js/fixnow-ui.js}" src="../static/js/fixnow-ui.js"></script>
 <script th:src="@{/js/photo-picker.js}"></script>
+<script th:src="@{/js/request-category.js}"></script>
 </body>
 </html>

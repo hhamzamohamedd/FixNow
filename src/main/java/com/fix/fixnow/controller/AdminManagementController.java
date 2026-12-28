@@ -80,7 +80,7 @@ public class AdminManagementController {
         String urgency = fields.getOrDefault("urgency", job.getUrgency());
         if (!category.equals(job.getCategory()) || !urgency.equals(job.getUrgency())) {
             if (!job.isQuoteEditable()) return "The quote is locked because checkout has started.";
-            if (!List.of("PLUMBING","ELECTRICITY","AC_REPAIR","LOCKSMITH","APPLIANCE").contains(category)
+            if (java.util.Arrays.stream(com.fix.fixnow.model.ServiceCategory.values()).noneMatch(c -> c.name().equals(category))
                     || !List.of("NORMAL","URGENT","EMERGENCY").contains(urgency)) return "Invalid service or urgency.";
             job.setCategory(category);
             job.setUrgency(urgency);

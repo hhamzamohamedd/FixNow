@@ -19,6 +19,6 @@ import java.util.List;
   m.addAttribute("categories",all.stream().map(CatalogController::key).distinct().sorted().toList());
   m.addAttribute("groups",groups);m.addAttribute("total",shown.size());
   m.addAttribute("q",q);m.addAttribute("category",category);m.addAttribute("sort",sort);return "catalog";}
- private static String key(Service s){return String.valueOf(s.getCategory()).trim().toUpperCase(java.util.Locale.ROOT);}
+ private static String key(Service s){return com.fix.fixnow.model.ServiceCategory.codeOf(s.getCategory());}
  @GetMapping("/catalog/{id}") public String detail(@PathVariable Long id,Model m){return repo.findById(id).filter(Service::isAvailable).map(s->{m.addAttribute("service",s);return "service-detail";}).orElse("redirect:/catalog");}
 }
