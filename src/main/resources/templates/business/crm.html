@@ -14,11 +14,12 @@
 <body>
 <div th:replace="~{layout/topbar-core :: topbarCore('admin')}"></div>
 <main class="page-shell section-stack">
+    <div class="admin-back"><a class="btn" th:href="@{/admin/dashboard} + '#home'">&larr; Back to dashboard</a></div>
     <p class="form-message form-message-success" th:if="${successMessage}" th:text="${successMessage}"></p>
     <p class="form-message form-message-error" th:if="${errorMessage}" th:text="${errorMessage}"></p>
     <h1>CRM: Customer Relationship Management</h1>
     <p>Customer history, segments and follow-ups.</p>
-    <div class="button-row"><a class="btn" th:href="@{/admin/business/crm}">CRM</a><a class="btn-secondary" th:href="@{/admin/business/erp}">ERP</a><a class="btn-secondary" th:href="@{/admin/business/scm}">SCM</a><a class="btn-secondary" th:href="@{/admin/dashboard}">Back to dashboard</a></div>
+    <div class="button-row"><a class="btn" th:href="@{/admin/business/crm}">CRM</a><a class="btn-secondary" th:href="@{/admin/business/erp}">ERP</a><a class="btn-secondary" th:href="@{/admin/business/scm}">SCM</a></div>
     <form class="form-panel form-grid" method="post" th:action="@{/admin/business/crm/notes}">
         <h2>Add note / follow-up</h2>
         <label>Customer<select name="customerId" required><option value="">Choose a customer</option><option th:each="c : ${customers}" th:value="${c.id()}" th:text="${c.name() + ' (' + c.email() + ')'}"></option></select></label>

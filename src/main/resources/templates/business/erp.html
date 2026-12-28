@@ -14,11 +14,12 @@
 <body>
 <div th:replace="~{layout/topbar-core :: topbarCore('admin')}"></div>
 <main class="page-shell section-stack">
+    <div class="admin-back"><a class="btn" th:href="@{/admin/dashboard} + '#home'">&larr; Back to dashboard</a></div>
     <p class="form-message form-message-success" th:if="${successMessage}" th:text="${successMessage}"></p>
     <p class="form-message form-message-error" th:if="${errorMessage}" th:text="${errorMessage}"></p>
     <h1>ERP: Enterprise Resource Planning</h1>
     <p>Finance, inventory and staff in one report.</p>
-    <div class="button-row"><a class="btn-secondary" th:href="@{/admin/business/crm}">CRM</a><a class="btn" th:href="@{/admin/business/erp}">ERP</a><a class="btn-secondary" th:href="@{/admin/business/scm}">SCM</a><a class="btn-secondary" th:href="@{/admin/dashboard}">Back to dashboard</a></div>
+    <div class="button-row"><a class="btn-secondary" th:href="@{/admin/business/crm}">CRM</a><a class="btn" th:href="@{/admin/business/erp}">ERP</a><a class="btn-secondary" th:href="@{/admin/business/scm}">SCM</a></div>
     <form class="form-panel form-grid" method="get" th:action="@{/admin/business/erp}">
         <label>From<input type="date" name="from" th:value="${from}" required></label>
         <label>To<input type="date" name="to" th:value="${to}" required></label>

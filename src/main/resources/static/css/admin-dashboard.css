@@ -1,0 +1,25 @@
+.page-shell.admin-page { width: min(1400px, 94%); max-width: 1400px; }
+.admin-back { position: sticky; top: 88px; z-index: 18; justify-self: start; }
+.admin-back[hidden] { display: none; }
+.admin-home h2 { margin: 0 0 10px; font-size: 1.15rem; }
+.admin-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.admin-tile { display: grid; align-content: start; gap: 6px; padding: 20px; background: var(--surface); color: var(--ink);
+    border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); text-decoration: none; }
+.admin-tile:hover, .admin-tile:focus-visible { border-color: var(--brand); background: var(--surface-muted); }
+.admin-tile strong { display: flex; justify-content: space-between; gap: 8px; font-size: 1.1rem; }
+.admin-tile span { color: var(--muted); }
+.admin-badge { min-width: 22px; padding: 0 6px; border-radius: 99px; background: #b84700; color: #fff; font-size: .75rem; text-align: center; }
+.admin-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.admin-header h1 { margin: 0; font-size: 1.8rem; }
+.admin-todo { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.admin-todo a { display: grid; gap: 4px; padding: 18px; background: var(--surface); border: 1px solid var(--border);
+    border-inline-start: 5px solid #b84700; border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; }
+.admin-todo strong { font-size: 2rem; }
+.admin-page .stats-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.admin-page .table-wrap { max-height: 65vh; overflow: auto; }
+.admin-page .bar { max-height: 120px; }
+.admin-search { width: 100%; max-width: 360px; margin: 0 0 12px; padding: 10px 14px; font: inherit;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.admin-page.tabs-ready [data-tab]:not(.is-visible) { display: none !important; }
+
+@media (max-width: 600px) { .admin-page .stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

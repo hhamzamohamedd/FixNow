@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="${pageTitle} ?: 'Admin Dashboard - FixNow'">Admin Dashboard - FixNow</title>
     <link rel="stylesheet" th:href="@{/css/fixnow-theme.css}" href="../static/css/fixnow-theme.css">
+    <link rel="stylesheet" th:href="@{/css/admin-dashboard.css}">
     <style>
         .record-actions { display:flex; gap:.4rem; }
         .record-actions .danger { color:#b42318; border-color:#f3b6ae; }
@@ -22,7 +23,7 @@
     </header>
 </div>
 
-<main class="page-shell section-stack">
+<main class="page-shell section-stack admin-page">
     <p class="form-message form-message-success" aria-live="polite" th:if="${successMessage}" th:text="${successMessage}">
         Account created successfully
     </p>
@@ -30,42 +31,60 @@
         Error
     </p>
 
-    <section class="hero-panel dashboard-hero">
+    <div class="admin-back" hidden>
+        <a class="btn" href="#home" data-open="home">&larr; Back to dashboard</a>
+    </div>
+    <header class="admin-header" id="home" data-tab="home">
         <div>
             <p class="eyebrow">Admin operations</p>
             <h1>Welcome, <span th:text="${adminName} ?: 'Admin'">Admin</span></h1>
-            <p class="lead">Monitor requests, payments, reviews and conversations.</p>
-            <div class="button-row">
-                <a href="#analytics" class="btn-secondary">Business analytics</a>
-                <a href="#moderation" class="btn-secondary">Live chat moderation</a>
-                <a href="#accounts" class="btn-secondary">Accounts</a>
-                <a href="/admin/services" class="btn-secondary">Services</a>
-                <a th:href="@{/admin/business/crm}" class="btn-secondary">CRM</a>
-                <a th:href="@{/admin/business/erp}" class="btn-secondary">ERP</a>
-                <a th:href="@{/admin/business/scm}" class="btn-secondary">SCM</a>
-                <a href="#moderation-history" class="btn-secondary">Moderation history</a>
-            </div>
         </div>
         <span class="status-badge status-waiting" th:text="${systemStatus} ?: 'Awaiting system data'">Awaiting system data</span>
+    </header>
+    <section class="admin-todo" data-tab="home" aria-label="Needs your attention">
+        <a href="#dispatch" data-open="dispatch"><strong th:text="${pendingRequests.size()}">0</strong><span>Requests waiting for a technician</span></a>
+        <a href="#transfers" data-open="transfers"><strong th:text="${heldCount}">0</strong><span>Payouts waiting for approval</span></a>
+        <a href="#accounts" data-open="accounts"><strong th:text="${pendingProfiles.size()}">0</strong><span>Profile changes to approve</span></a>
     </section>
 
-    <nav class="dashboard-tabs" aria-label="Dashboard sections">
-        <a href="#analytics">Analytics</a>
-        <a href="#finance">Finance</a>
-        <a href="#transfers">Payouts</a>
-        <a href="#transactions">Transactions</a>
-        <a href="#reviews">Reviews</a>
-        <a href="#conversations">Conversations</a>
-        <a href="#moderation">Live chat</a>
-        <a href="#accounts">Accounts</a>
-        <a href="#dispatch">Dispatch</a>
-        <a href="/admin/services">Services</a>
-        <a th:href="@{/admin/business/crm}">CRM</a>
-        <a th:href="@{/admin/business/erp}">ERP</a>
-        <a th:href="@{/admin/business/scm}">SCM</a>
-    </nav>
+    <section class="admin-home section-stack" data-tab="home" aria-label="Admin menu">
+        <div>
+            <h2>Daily work</h2>
+            <div class="admin-tiles">
+                <a class="admin-tile" href="#dispatch" data-open="dispatch"><strong>Assign technicians<b class="admin-badge" th:if="${pendingRequests.size() > 0}" th:text="${pendingRequests.size()}"></b></strong><span>Send waiting requests to a technician</span></a>
+                <a class="admin-tile" href="#accounts" data-open="accounts"><strong>Accounts<b class="admin-badge" th:if="${pendingProfiles.size() > 0}" th:text="${pendingProfiles.size()}"></b></strong><span>Edit, suspend or delete users and approve profiles</span></a>
+                <a class="admin-tile" th:href="@{/admin/services}"><strong>Services &amp; prices</strong><span>Add or change what customers can book</span></a>
+            </div>
+        </div>
+        <div>
+            <h2>Money</h2>
+            <div class="admin-tiles">
+                <a class="admin-tile" href="#transfers" data-open="transfers"><strong>Technician payouts<b class="admin-badge" th:if="${heldCount > 0}" th:text="${heldCount}"></b></strong><span>Approve money waiting for technicians</span></a>
+                <a class="admin-tile" href="#transactions" data-open="transactions"><strong>Transactions</strong><span>Search every request and payment</span></a>
+                <a class="admin-tile" href="#finance" data-open="finance"><strong>Earnings report</strong><span>Commission and earnings between two dates</span></a>
+            </div>
+        </div>
+        <div>
+            <h2>Customers and quality</h2>
+            <div class="admin-tiles">
+                <a class="admin-tile" href="#reviews" data-open="reviews"><strong>Reviews</strong><span>Read, edit or delete reviews</span></a>
+                <a class="admin-tile" href="#conversations" data-open="messages"><strong>Messages</strong><span>All customer and technician messages</span></a>
+                <a class="admin-tile" href="#moderation" data-open="livechat"><strong>Live chat</strong><span>Watch and moderate chats now</span></a>
+                <a class="admin-tile" href="#moderation-history" data-open="history"><strong>Moderation history</strong><span>Past warnings and admin actions</span></a>
+            </div>
+        </div>
+        <div>
+            <h2>Business</h2>
+            <div class="admin-tiles">
+                <a class="admin-tile" href="#analytics" data-open="analytics"><strong>Analytics</strong><span>Visitors, totals and ratings</span></a>
+                <a class="admin-tile" th:href="@{/admin/business/crm}"><strong>CRM: Customers</strong><span>Customer history and follow-ups</span></a>
+                <a class="admin-tile" th:href="@{/admin/business/erp}"><strong>ERP: Business report</strong><span>Money, stock and staff in one place</span></a>
+                <a class="admin-tile" th:href="@{/admin/business/scm}"><strong>SCM: Spare parts</strong><span>Suppliers, stock and parts used</span></a>
+            </div>
+        </div>
+    </section>
 
-    <section class="stats-row" aria-label="Admin system metrics">
+    <section class="stats-row" data-tab="analytics" aria-label="Admin system metrics">
         <article class="stat-card">
             <span class="metric-icon">U</span>
             <div><strong th:text="${usersCount} ?: '0'">0</strong><span>Users</span></div>
@@ -92,7 +111,7 @@
         </article>
     </section>
 
-    <section class="summary-panel section-stack analytics-panel" id="analytics">
+    <section class="summary-panel section-stack analytics-panel" id="analytics" data-tab="analytics">
         <div class="button-row">
             <div>
                 <p class="eyebrow">Business intelligence · last 30 days</p>
@@ -136,7 +155,7 @@
         </article>
     </section>
 
-    <section class="summary-panel section-stack" id="finance">
+    <section class="summary-panel section-stack" id="finance" data-tab="finance">
         <p class="eyebrow">Business report · EGP</p>
         <div class="button-row">
             <h2>Commission and technician earnings</h2>
@@ -159,7 +178,7 @@
         </div>
         <p class="muted">Collections include each payment on the day received. Earnings count only after both completion and full payment. Dates use Cairo time. Undated older payments are excluded.</p>
     </section>
-    <section id="transfers" class="summary-panel section-stack">
+    <section id="transfers" data-tab="transfers" class="summary-panel section-stack">
         <h2>Technician payouts</h2>
         <p class="eyebrow" th:text="|${heldCount} awaiting approval|"></p>
         <p class="muted">Ratings above 3 are approved automatically. Ratings of 3 or below wait here for your decision; you may approve all earnings or deduct 20 EGP, 30 EGP, 50 EGP, or a custom amount with a reason.</p>
@@ -186,28 +205,7 @@
             </article>
         </th:block>
     </section>
-    <section class="grid grid-3" aria-label="Admin management cards">
-        <article class="action-card">
-            <span class="service-icon is-soft">USR</span>
-            <h2>User management</h2>
-            <p class="card-copy">Monitor registered users from the live database count.</p>
-            <a class="btn-secondary" href="#accounts">Manage accounts</a>
-        </article>
-        <article class="action-card">
-            <span class="service-icon is-soft">DSP</span>
-            <h2>Dispatch overview</h2>
-            <p class="card-copy">Assign pending customer requests to available technicians.</p>
-            <a class="btn-secondary" href="#dispatch">View dispatch</a>
-        </article>
-        <article class="action-card">
-            <span class="service-icon is-soft">REV</span>
-            <h2>Review quality</h2>
-            <p class="card-copy">Review count is connected to completed service feedback.</p>
-            <a class="btn-secondary" href="#reviews">Manage reviews</a>
-        </article>
-    </section>
-
-    <section id="transactions" class="activity-panel table-panel" aria-label="All transactions">
+    <section id="transactions" data-tab="transactions" class="activity-panel table-panel" aria-label="All transactions">
         <div class="card-head">
             <div>
                 <p class="eyebrow">Financial monitoring</p>
@@ -216,6 +214,7 @@
             </div>
             <span class="status-badge status-live">Live database</span>
         </div>
+        <input type="search" class="admin-search" data-filter="transactions" placeholder="Search transactions" aria-label="Search transactions">
         <div class="table-wrap" th:if="${allRequests != null and !#lists.isEmpty(allRequests)}">
             <table>
                 <thead><tr><th>ID</th><th>Actions</th><th>Customer</th><th>Service</th><th>Technician</th><th>Status</th><th>Amount</th><th>Payment</th><th>Commission</th><th>Technician net</th><th>Deposit ref.</th><th>Order ref.</th></tr></thead>
@@ -242,7 +241,7 @@
     </section>
 
     <section class="section-stack" aria-label="Feedback and conversations">
-        <article id="reviews" class="activity-panel table-panel" aria-label="All reviews">
+        <article id="reviews" data-tab="reviews" class="activity-panel table-panel" aria-label="All reviews">
             <p class="eyebrow">Customer feedback</p>
             <h2>All reviews</h2>
             <div class="table-wrap" th:if="${allReviews != null and !#lists.isEmpty(allReviews)}">
@@ -263,7 +262,7 @@
             <p class="muted" th:if="${allReviews == null or #lists.isEmpty(allReviews)}">No reviews have been submitted.</p>
         </article>
 
-        <article id="conversations" class="activity-panel table-panel" aria-label="Recent website activity">
+        <article id="conversations" data-tab="messages" class="activity-panel table-panel" aria-label="Recent website activity">
             <p class="eyebrow">Visibility</p>
             <h2>All conversations</h2>
             <p class="muted">All customer and technician messages connected to requests.</p>
@@ -284,7 +283,7 @@
         </article>
     </section>
 
-    <section id="moderation" class="activity-panel section-stack" th:attr="data-source=@{/admin/live-chat}">
+    <section id="moderation" data-tab="livechat" class="activity-panel section-stack" th:attr="data-source=@{/admin/live-chat}">
         <div class="button-row">
             <h2>Live chat moderation</h2>
             <span class="status-badge status-live" id="live-status">Connecting…</span>
@@ -293,7 +292,7 @@
         <p class="muted">Newest messages first. Updates every 5 seconds while this page is visible. Updates pause while you moderate a conversation.</p>
         <div id="live-threads"></div>
     </section>
-    <section id="accounts" class="activity-panel table-panel">
+    <section id="accounts" data-tab="accounts" class="activity-panel table-panel">
         <h2>Accounts</h2>
         <div class="action-card" th:each="profile : ${pendingProfiles}">
             <strong th:text="|Pending technician profile · ${profile.user.name}|"></strong>
@@ -303,6 +302,7 @@
                 <button class="btn" type="submit">Approve profile changes</button>
             </form>
         </div>
+        <input type="search" class="admin-search" data-filter="accounts" placeholder="Search by name, email, phone or role" aria-label="Search by name, email, phone or role">
         <div class="table-wrap">
             <table>
                 <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Actions</th></tr></thead>
@@ -321,7 +321,7 @@
             </table>
         </div>
     </section>
-    <section id="moderation-history" class="activity-panel table-panel">
+    <section id="moderation-history" data-tab="history" class="activity-panel table-panel">
         <h2>Moderation history</h2>
         <p class="muted" th:if="${#lists.isEmpty(moderationHistory)}">No moderation actions recorded yet.</p>
         <div class="table-wrap" th:unless="${#lists.isEmpty(moderationHistory)}">
@@ -339,7 +339,7 @@
             </table>
         </div>
     </section>
-    <section id="dispatch" class="activity-panel" aria-label="Dispatch queue">
+    <section id="dispatch" data-tab="dispatch" class="activity-panel" aria-label="Dispatch queue">
         <p class="eyebrow">Dispatch queue</p>
         <h2>Pending requests</h2>
         <div class="empty-state centered" th:if="${pendingRequests == null or #lists.isEmpty(pendingRequests)}">
@@ -382,5 +382,6 @@
 </div>
 <script th:src="@{/js/fixnow-ui.js}" src="../static/js/fixnow-ui.js"></script>
 <script th:src="@{/js/moderation.js}"></script>
+<script th:src="@{/js/admin-dashboard.js}"></script>
 </body>
 </html>
